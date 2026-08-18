@@ -977,13 +977,11 @@ document.getElementById('formConsumo').addEventListener('submit', e=>{
     return;
   }
 
-  if(cantidad>producto.existencia){
-    if(!confirm(`Solo hay ${producto.existencia} en existencia. ¿Registrar la baja de todas formas?`)) return;
-  }
   const costoUnitario = producto.costoCompra;
   const costoTotal = cantidad*costoUnitario;
 
-  producto.existencia -= cantidad;
+  // Siempre se registra la baja, aunque deje el producto en 0 (se marcará "Agotado" solo).
+  producto.existencia = Math.max(0, producto.existencia - cantidad);
 
   DATA.consumos.push({
     id: nextId(), fecha: f.get('fecha'),
