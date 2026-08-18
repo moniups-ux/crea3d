@@ -116,6 +116,7 @@ var _fbRef=_fdb.doc('inventario/control');
   <button data-view="catalogo">Catálogo</button>
   <button data-view="compras">Compras</button>
   <button data-view="ventas">Ventas</button>
+  <button data-view="consumo">Baja de Material</button>
   <button data-view="historial">Historial</button>
 </nav>
 
@@ -318,6 +319,56 @@ var _fbRef=_fdb.doc('inventario/control');
     </div>
   </section>
 
+  <!-- CONSUMO / BAJA DE MATERIAL -->
+  <section id="consumo" class="view">
+    <div class="panel">
+      <h2>Registrar baja de material</h2>
+      <p style="font-size:12px;color:var(--muted);margin-top:-8px;margin-bottom:14px">
+        Para material que sale del inventario por uso interno del taller, pruebas o daños — no es una venta, no genera ingreso ni utilidad.
+      </p>
+      <form id="formConsumo" style="display:block">
+        <div class="compra-row">
+          <label>Fecha<input name="fecha" type="date" required></label>
+          <label>Producto
+            <select name="productoId" id="consumoProductoId" required onchange="onConsumoProductoChange()"></select>
+          </label>
+          <label>Cantidad<input name="cantidad" type="number" min="1" value="1" required></label>
+          <label>Motivo
+            <select name="motivo">
+              <option>Uso en taller / producción interna</option>
+              <option>Prueba / calibración</option>
+              <option>Dañado / merma</option>
+              <option>Ajuste de inventario</option>
+              <option>Otro</option>
+            </select>
+          </label>
+        </div>
+
+        <div style="margin-top:12px;max-width:480px">
+          <label>Notas (opcional)<input name="notas" placeholder="Ej: pieza de prueba para cliente X, soporte roto en impresión..."></label>
+        </div>
+
+        <div id="consumoDesglose" class="compra-box compra-box-info">
+          <div class="compra-box-title">📦 Producto seleccionado</div>
+          <div id="consumoDesgloseCards" class="compra-desglose-grid"></div>
+        </div>
+
+        <div style="display:flex;gap:8px;margin-top:18px">
+          <button class="primary" type="submit" id="btnGuardarConsumo">Registrar baja</button>
+          <button type="button" class="ghost" id="btnCancelarConsumo" style="display:none" onclick="cancelEditConsumo()">Cancelar edición</button>
+        </div>
+      </form>
+    </div>
+    <div class="panel">
+      <h2>Bajas registradas</h2>
+      <table>
+        <thead><tr><th>Fecha</th><th>Producto</th><th>Cant.</th><th>Motivo</th><th>Costo</th><th>Notas</th><th></th></tr></thead>
+        <tbody id="consumosBody"></tbody>
+      </table>
+      <div class="empty" id="consumosEmpty" style="display:none">Aún no hay bajas de material registradas.</div>
+    </div>
+  </section>
+
   <!-- HISTORIAL -->
   <section id="historial" class="view">
     <div class="panel">
@@ -350,9 +401,10 @@ function loadData(){
   if(raw){
     const d = JSON.parse(raw);
     if(!d.codeCounters) d.codeCounters = {};
+    if(!d.consumos) d.consumos = [];
     return d;
   }
-  return { products: [], purchases: [], sales: [], seq: 1, codeCounters: {} };
+  return { products: [], purchases: [], sales: [], consumos: [], seq: 1, codeCounters: {} };
 }
 
 const CODE_PREFIXES = {
@@ -385,6 +437,7 @@ let DATA = loadData();
 let editingProductId = null;
 let editingPurchaseId = null;
 let editingSaleId = null;
+let editingConsumoId = null;
 
 function nextId(){ return DATA.seq++; }
 function fmt(n){ return '$' + (Number(n)||0).toLocaleString('es-MX',{minimumFractionDigits:2,maximumFractionDigits:2}); }
@@ -876,13 +929,135 @@ function renderVentas(){
   });
 }
 
+// ---------- CONSUMO / BAJA DE MATERIAL (no es venta) ----------
+document.getElementById('formConsumo').querySelector('input[name=fecha]').value = today();
+
+function onConsumoProductoChange(){
+  const val = document.getElementById('consumoProductoId').value;
+  const desglose = document.getElementById('consumoDesglose');
+  const p = DATA.products.find(x=>x.id===parseInt(val));
+  if(!p){ desglose.style.display = 'none'; return; }
+  document.getElementById('consumoDesgloseCards').innerHTML = `
+    <div class="card"><div class="label">Código</div><div class="value" style="font-size:15px">${p.codigo}</div></div>
+    <div class="card"><div class="label">Producto</div><div class="value" style="font-size:15px">${p.nombre}</div></div>
+    <div class="card"><div class="label">Marca</div><div class="value" style="font-size:15px">${p.marca||'-'}</div></div>
+    <div class="card"><div class="label">Color</div><div class="value" style="font-size:15px">${p.color||'-'}</div></div>
+    <div class="card"><div class="label">Costo unitario</div><div class="value" style="font-size:15px">${fmt(p.costoCompra)}</div></div>
+    <div class="card"><div class="label">Existencia actual</div><div class="value" style="font-size:15px">${p.existencia}</div></div>
+  `;
+  desglose.style.display = 'block';
+}
+
+document.getElementById('formConsumo').addEventListener('submit', e=>{
+  e.preventDefault();
+  const f = new FormData(e.target);
+  const productoId = parseInt(f.get('productoId'));
+  const producto = DATA.products.find(p=>p.id===productoId);
+  if(!producto){ toast('Selecciona un producto'); return; }
+  const cantidad = parseInt(f.get('cantidad'));
+  const motivo = f.get('motivo');
+  const notas = (f.get('notas')||'').trim();
+
+  if(editingConsumoId !== null){
+    const k = DATA.consumos.find(x=>x.id===editingConsumoId);
+    if(k){
+      k.fecha = f.get('fecha');
+      k.productoId = productoId;
+      k.productoNombre = producto.nombre+' '+(producto.color||'');
+      k.cantidad = cantidad;
+      k.motivo = motivo;
+      k.notas = notas;
+      k.costoUnitario = producto.costoCompra;
+      k.costoTotal = cantidad*producto.costoCompra;
+      saveData();
+      toast('Baja actualizada ✔ — el inventario no se recalculó automáticamente');
+    }
+    cancelEditConsumo();
+    renderAll();
+    return;
+  }
+
+  if(cantidad>producto.existencia){
+    if(!confirm(`Solo hay ${producto.existencia} en existencia. ¿Registrar la baja de todas formas?`)) return;
+  }
+  const costoUnitario = producto.costoCompra;
+  const costoTotal = cantidad*costoUnitario;
+
+  producto.existencia -= cantidad;
+
+  DATA.consumos.push({
+    id: nextId(), fecha: f.get('fecha'),
+    productoId, productoNombre: producto.nombre+' '+(producto.color||''),
+    cantidad, motivo, notas, costoUnitario, costoTotal
+  });
+  saveData();
+  resetConsumoForm();
+  toast('Baja registrada ✔ — inventario actualizado (no cuenta como venta)');
+  renderAll();
+});
+
+function resetConsumoForm(){
+  const form = document.getElementById('formConsumo');
+  form.reset();
+  form.querySelector('input[name=fecha]').value = today();
+  document.getElementById('consumoDesglose').style.display = 'none';
+}
+
+function editConsumo(id){
+  const k = DATA.consumos.find(x=>x.id===id);
+  if(!k) return;
+  editingConsumoId = id;
+  const form = document.getElementById('formConsumo');
+  form.querySelector('input[name=fecha]').value = k.fecha;
+  document.getElementById('consumoProductoId').value = k.productoId;
+  onConsumoProductoChange();
+  form.querySelector('input[name=cantidad]').value = k.cantidad;
+  form.querySelector('select[name=motivo]').value = k.motivo;
+  form.querySelector('input[name=notas]').value = k.notas||'';
+  document.getElementById('btnGuardarConsumo').textContent = 'Actualizar baja';
+  document.getElementById('btnCancelarConsumo').style.display = '';
+  showView('consumo');
+  form.scrollIntoView({behavior:'smooth', block:'start'});
+}
+
+function cancelEditConsumo(){
+  editingConsumoId = null;
+  resetConsumoForm();
+  document.getElementById('btnGuardarConsumo').textContent = 'Registrar baja';
+  document.getElementById('btnCancelarConsumo').style.display = 'none';
+}
+
+function deleteConsumo(id){
+  if(!confirm('¿Eliminar esta baja de material? Esto no revertirá el inventario automáticamente.')) return;
+  DATA.consumos = DATA.consumos.filter(x=>x.id!==id);
+  if(editingConsumoId === id) cancelEditConsumo();
+  saveData(); renderAll();
+}
+
+function renderConsumos(){
+  const body = document.getElementById('consumosBody');
+  body.innerHTML = '';
+  const list = [...DATA.consumos].sort((a,b)=>b.fecha.localeCompare(a.fecha));
+  document.getElementById('consumosEmpty').style.display = list.length? 'none':'block';
+  list.forEach(k=>{
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${k.fecha}</td><td>${k.productoNombre}</td><td>${k.cantidad}</td>
+      <td>${k.motivo||'-'}</td><td>${fmt(k.costoTotal)}</td><td>${k.notas||'-'}</td>
+      <td><button class="ghost" style="padding:4px 10px;font-size:11px" onclick="editConsumo(${k.id})">Editar</button>
+      <button class="danger" onclick="deleteConsumo(${k.id})">Eliminar</button></td>`;
+    body.appendChild(tr);
+  });
+}
+
 // ---------- DASHBOARD ----------
 function renderDashboard(){
   const mesActual = today().slice(0,7);
   const ventasMes = DATA.sales.filter(v=>monthKey(v.fecha)===mesActual);
   const comprasMes = DATA.purchases.filter(c=>monthKey(c.fecha)===mesActual);
+  const consumosMes = DATA.consumos.filter(k=>monthKey(k.fecha)===mesActual);
   const totalVentasMes = ventasMes.reduce((s,v)=>s+v.total,0);
   const totalComprasMes = comprasMes.reduce((s,c)=>s+c.total,0);
+  const totalConsumosMes = consumosMes.reduce((s,k)=>s+k.costoTotal,0);
   const utilidadMes = ventasMes.reduce((s,v)=>s+v.utilidad,0);
   const valorInventario = DATA.products.reduce((s,p)=>s+p.existencia*p.costoCompra,0);
   const bajos = DATA.products.filter(p=>p.existencia>0 && p.existencia<=p.stockMinimo);
@@ -892,6 +1067,7 @@ function renderDashboard(){
     {label:'Valor actual del inventario', value:fmt(valorInventario), cls:'blue'},
     {label:'Ventas del mes', value:fmt(totalVentasMes), cls:'green'},
     {label:'Compras del mes', value:fmt(totalComprasMes), cls:''},
+    {label:'Baja de material del mes (taller)', value:fmt(totalConsumosMes), cls:''},
     {label:'Utilidad bruta del mes', value:fmt(utilidadMes), cls: utilidadMes>=0?'green':'red'},
     {label:'Productos con stock bajo', value:bajos.length, cls: bajos.length?'red':''},
     {label:'Productos agotados', value:agotados.length, cls: agotados.length?'red':''}
@@ -907,7 +1083,8 @@ function renderDashboard(){
 
   const moves = [
     ...DATA.purchases.map(c=>({fecha:c.fecha, tipo:'Compra', producto:c.productoNombre, cantidad:c.cantidad, total:c.total})),
-    ...DATA.sales.map(v=>({fecha:v.fecha, tipo:'Venta', producto:v.productoNombre, cantidad:v.cantidad, total:v.total}))
+    ...DATA.sales.map(v=>({fecha:v.fecha, tipo:'Venta', producto:v.productoNombre, cantidad:v.cantidad, total:v.total})),
+    ...DATA.consumos.map(k=>({fecha:k.fecha, tipo:'Baja (taller)', producto:k.productoNombre, cantidad:k.cantidad, total:k.costoTotal}))
   ].sort((a,b)=>b.fecha.localeCompare(a.fecha)).slice(0,10);
   document.getElementById('recentMoves').innerHTML = moves.length ? moves.map(m=>
     `<tr><td>${m.fecha}</td><td>${m.tipo}</td><td>${m.producto}</td><td>${m.cantidad}</td><td>${fmt(m.total)}</td></tr>`
@@ -1026,6 +1203,7 @@ function renderAll(){
   fillProductSelects();
   renderCompras();
   renderVentas();
+  renderConsumos();
   renderHistorial();
 }
 renderAll();
