@@ -1237,6 +1237,10 @@ _fbRef.get().then(function (snap) {
     if (d && d.DATA) {
       DATA = d.DATA;
       if (!DATA.codeCounters) DATA.codeCounters = {};
+      if (!DATA.consumos) DATA.consumos = [];
+      if (!DATA.purchases) DATA.purchases = [];
+      if (!DATA.sales) DATA.sales = [];
+      if (!DATA.products) DATA.products = [];
       localStorage.setItem(STORAGE_KEY, JSON.stringify(DATA));
       _showFB('Sincronizado');
     } else { _showFB('Conectado'); }
