@@ -529,7 +529,7 @@ input:focus, select:focus, textarea:focus {
             </div>
 
             <div class="divider"></div>
-            <div class="sec-label">Tiempos</div>
+            <div class="sec-label" id="tiempos-sec-label">⏱️ Tiempos (por 1 pieza)</div>
             <div class="row4">
               <div class="fg">
                 <label>Días de impresión</label>
@@ -560,8 +560,8 @@ input:focus, select:focus, textarea:focus {
                 </div>
               </div>
             </div>
-            <div style="font-size:11px; color:var(--text-light); margin-top:-6px; margin-bottom:10px" id="time-hint">
-              ⏱️ Con "Pedido a mayoreo" activo, este tiempo se toma como el de <strong>una placa/impresión completa</strong> (no por pieza individual).
+            <div id="time-hint" style="font-size:11.5px; color:#7A6000; background:#FFF8E1; border:1px solid #F9A825; border-radius:6px; padding:8px 11px; margin-top:2px; margin-bottom:10px; line-height:1.5;">
+              ⏱️ Este tiempo es el de <strong>una sola pieza</strong>.
             </div>
 
             <div class="divider"></div>
@@ -616,12 +616,13 @@ input:focus, select:focus, textarea:focus {
               </div>
             </div>
 
-            <div class="fg" style="max-width:180px; margin-top:10px">
-              <label>Cantidad de piezas</label>
+            <div class="fg" style="max-width:220px; margin-top:10px">
+              <label>Cantidad total del pedido</label>
               <div class="input-u">
                 <input type="number" id="f-qty" value="1" min="1" oninput="calcular()">
                 <span class="iu">pzs</span>
               </div>
+              <div style="font-size:10.5px; color:var(--text-light); margin-top:4px">Todas las piezas que vas a producir en esta cotización.</div>
             </div>
 
             <div class="divider"></div>
@@ -634,7 +635,10 @@ input:focus, select:focus, textarea:focus {
               </label>
             </div>
             <div class="conditional" id="c-wholesale">
-              <div class="row2" style="margin-top:10px">
+              <div style="font-size:11px; color:#7A7A8C; margin-top:10px; margin-bottom:8px">
+                De tu <strong>cantidad total</strong> (arriba) ¿cuántas caben juntas en una sola placa/impresión?
+              </div>
+              <div class="row2">
                 <div class="fg">
                   <label>Piezas por placa/impresión</label>
                   <div class="input-u">
@@ -650,7 +654,7 @@ input:focus, select:focus, textarea:focus {
                   </div>
                 </div>
               </div>
-              <div style="font-size:11px; color:#7A7A8C; background:#F7F8FC; border-radius:6px; padding:9px 11px; line-height:1.6">
+              <div style="font-size:11px; color:#7A7A8C; background:#F7F8FC; border-radius:6px; padding:9px 11px; line-height:1.6; margin-top:8px">
                 📐 Placas/impresiones necesarias: <strong id="dg-plates-info">—</strong><br>
                 🔁 Buffer de reimpresión aplicado: <strong id="dg-fail-info">—</strong><br>
                 🏷️ Descuento automático por volumen: <strong id="dg-vol-disc-info">—</strong>
@@ -1050,6 +1054,23 @@ function toggleWholesale() {
   calcular();
 }
 
+// ==================== TIEMPOS: label/hint dinámico según mayoreo ====================
+function updateTiemposHint(wholesaleOn, piecesPlate, totalMin) {
+  const label = document.getElementById('tiempos-sec-label');
+  const hint  = document.getElementById('time-hint');
+  if (!label || !hint) return;
+
+  if (wholesaleOn) {
+    label.textContent = `⏱️ Tiempos (de 1 PLACA completa, no de 1 pieza)`;
+    const perPiece = piecesPlate > 0 ? (totalMin / piecesPlate) : 0;
+    hint.innerHTML = `⏱️ Este tiempo es el de <strong>UNA PLACA completa</strong>, que produce <strong>${piecesPlate} pieza${piecesPlate===1?'':'s'}</strong> juntas ⇒ equivale a <strong>${perPiece.toFixed(1)} min/pieza</strong>.
+      Si en realidad esos ${totalMin} min son lo que tarda <strong>1 sola pieza</strong> (no la placa completa), deja "Piezas por placa" en 1.`;
+  } else {
+    label.textContent = `⏱️ Tiempos (por 1 pieza)`;
+    hint.innerHTML = `⏱️ Este tiempo es el de <strong>una sola pieza</strong>. Actívalo en modo mayoreo si vas a imprimir varias piezas juntas en la misma placa.`;
+  }
+}
+
 // ==================== CALCULATE ====================
 function calcular() {
   const qty      = Math.max(1, parseFloat(document.getElementById('f-qty').value) || 1);
@@ -1067,6 +1088,8 @@ function calcular() {
   const parallel    = wholesaleOn ? Math.max(1, parseFloat(document.getElementById('f-parallel').value) || 1) : 1;
   const plates      = wholesaleOn ? Math.ceil(qty / piecesPlate) : qty;
   const failRate    = wholesaleOn ? (cfg.failRate / 100) : 0;
+
+  updateTiemposHint(wholesaleOn, piecesPlate, days * 24 * 60 + hr * 60 + min);
 
   // Postprocesado
   let cPost = 0;
