@@ -685,8 +685,24 @@ function buildPopupList(pid){
 function openEstadoPopup(pid,btn){
   popupPid=pid;buildPopupList(pid);
   const pop=document.getElementById('epopup'),r=btn.getBoundingClientRect();
-  let left=r.left;if(left+215>window.innerWidth-8)left=window.innerWidth-223;
-  pop.style.top=(r.bottom+6)+'px';pop.style.left=left+'px';pop.classList.add('open');
+  // Medir el popup fuera de pantalla antes de posicionarlo, para saber su tamaño real
+  pop.style.top='-9999px';pop.style.left='-9999px';
+  pop.classList.add('open');
+  const popRect=pop.getBoundingClientRect();
+  const popW=popRect.width||215, popH=popRect.height||150;
+
+  let left=r.left;
+  if(left+popW>window.innerWidth-8) left=window.innerWidth-popW-8;
+  if(left<8) left=8;
+
+  let top=r.bottom+6;
+  if(top+popH>window.innerHeight-8){
+    // No cabe abajo: lo abrimos hacia arriba del botón
+    top=r.top-popH-6;
+    if(top<8) top=8;
+  }
+
+  pop.style.top=top+'px';pop.style.left=left+'px';
 }
 function toggleEst(pid,key){
   const p=pedidos.find(x=>x.id===pid);if(!p)return;
