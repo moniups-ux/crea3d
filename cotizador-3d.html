@@ -486,6 +486,11 @@ input:focus, select:focus, textarea:focus {
             <div class="dc-unit">minutos (por placa)</div>
           </div>
           <div class="data-card">
+            <div class="dc-label">🕐 Tiempo total del pedido</div>
+            <div class="dc-val accent" id="dg-total-time">—</div>
+            <div class="dc-unit" id="dg-total-time-unit">para todas las piezas</div>
+          </div>
+          <div class="data-card">
             <div class="dc-label">Consumo eléctrico</div>
             <div class="dc-val" id="dg-kwh">—</div>
             <div class="dc-unit">kWh usados</div>
@@ -606,6 +611,22 @@ input:focus, select:focus, textarea:focus {
                 </div>
               </div>
             </div>
+            <div style="font-size:11.5px; color:#7A6000; background:#FFF8E1; border:1px solid #F9A825; border-radius:6px; padding:8px 11px; margin-top:2px; margin-bottom:10px; line-height:1.5;">
+              ⚖️ ¿Pesaste varias piezas juntas en la balanza (ej. toda una placa)? Convierte aquí a <strong>gramos por 1 pieza</strong> — NO pongas ese total directo arriba:
+              <div style="display:flex; gap:6px; align-items:center; margin-top:6px; flex-wrap:wrap">
+                <div class="input-u" style="width:100px">
+                  <input type="number" id="f-grams-batch-total" min="0" placeholder="464" style="padding:6px 26px 6px 8px; font-size:12px;">
+                  <span class="iu">g</span>
+                </div>
+                <span>÷</span>
+                <div class="input-u" style="width:80px">
+                  <input type="number" id="f-grams-batch-pieces" min="1" step="1" placeholder="16" style="padding:6px 8px; font-size:12px;">
+                </div>
+                <span>piezas</span>
+                <button type="button" class="btn-sm" style="padding:6px 12px" onclick="convertGramsPerPiece()">Usar →</button>
+                <span id="grams-convert-result" style="font-weight:700"></span>
+              </div>
+            </div>
             <div class="row2">
               <div class="fg">
                 <label class="yellow-label">Costo STL / Diseño</label>
@@ -657,7 +678,8 @@ input:focus, select:focus, textarea:focus {
               <div style="font-size:11px; color:#7A7A8C; background:#F7F8FC; border-radius:6px; padding:9px 11px; line-height:1.6; margin-top:8px">
                 📐 Placas/impresiones necesarias: <strong id="dg-plates-info">—</strong><br>
                 🔁 Buffer de reimpresión aplicado: <strong id="dg-fail-info">—</strong><br>
-                🏷️ Descuento automático por volumen: <strong id="dg-vol-disc-info">—</strong>
+                🏷️ Descuento automático por volumen: <strong id="dg-vol-disc-info">—</strong><br>
+                🕐 Tiempo real de producción: <strong id="dg-prodtime-info">—</strong>
               </div>
             </div>
 
@@ -1036,6 +1058,23 @@ function onMaterialChange() {
   calcular();
 }
 
+// ==================== CONVERTIDOR: gramos totales -> gramos por pieza ====================
+function convertGramsPerPiece() {
+  const total  = parseFloat(document.getElementById('f-grams-batch-total').value) || 0;
+  const pieces = parseFloat(document.getElementById('f-grams-batch-pieces').value) || 0;
+  const resEl  = document.getElementById('grams-convert-result');
+  if (total > 0 && pieces > 0) {
+    const perPiece = total / pieces;
+    document.getElementById('f-grams').value = perPiece.toFixed(2);
+    resEl.style.color = '#2e7d32';
+    resEl.textContent = `= ${perPiece.toFixed(2)} g/pieza ✅ (aplicado abajo)`;
+    calcular();
+  } else {
+    resEl.style.color = '#c0392b';
+    resEl.textContent = 'Completa ambos campos';
+  }
+}
+
 // ==================== TOGGLE ====================
 function toggleSection(checkId, divId) {
   const checked = document.getElementById(checkId).checked;
@@ -1253,6 +1292,43 @@ function calcular() {
   if (failInfoEl) failInfoEl.textContent = wholesaleOn ? `+${cfg.failRate}% (${(platesBuffer - plates).toFixed(2)} placas extra)` : '—';
   const volDiscInfoEl = document.getElementById('dg-vol-disc-info');
   if (volDiscInfoEl) volDiscInfoEl.textContent = wholesaleOn ? (volDiscPct > 0 ? `${volDiscPct}% (cantidad ≥ umbral)` : 'Ninguno (no alcanza el mínimo)') : '—';
+
+  // Tiempo real de producción: cuántas rondas de impresión (placas ÷ impresoras en paralelo)
+  // se necesitan para terminar TODO el pedido, y cuánto dura eso en horas/días.
+  // Se calcula siempre (no solo en mayoreo): fuera de mayoreo, plates=qty y parallel=1,
+  // así que equivale a "tiempo por pieza × cantidad" en una sola impresora.
+  const rounds       = printMin > 0 ? Math.ceil(plates / parallel) : 0;
+  const wallTimeMin  = rounds * printMin;
+  const wallTimeHr   = wallTimeMin / 60;
+  const wallTimeDays = wallTimeHr / 24;
+
+  const totalTimeCardEl = document.getElementById('dg-total-time');
+  const totalTimeUnitEl = document.getElementById('dg-total-time-unit');
+  if (totalTimeCardEl) {
+    if (printMin > 0 && qty > 0) {
+      totalTimeCardEl.textContent = wallTimeDays >= 1 ? wallTimeDays.toFixed(1) : wallTimeHr.toFixed(1);
+      if (totalTimeUnitEl) {
+        totalTimeUnitEl.textContent = wallTimeDays >= 1
+          ? `días (${wallTimeHr.toFixed(1)} h) — ${rounds} tanda${rounds===1?'':'s'}${wholesaleOn ? ` × ${parallel} imp.` : ''}`
+          : `horas — ${rounds} tanda${rounds===1?'':'s'}${wholesaleOn ? ` × ${parallel} imp.` : ''}`;
+      }
+    } else {
+      totalTimeCardEl.textContent = '—';
+      if (totalTimeUnitEl) totalTimeUnitEl.textContent = 'para todas las piezas';
+    }
+  }
+
+  const prodTimeInfoEl = document.getElementById('dg-prodtime-info');
+  if (prodTimeInfoEl) {
+    if (wholesaleOn && printMin > 0) {
+      const partText = wallTimeDays >= 1
+        ? `${wallTimeDays.toFixed(1)} días (${wallTimeHr.toFixed(1)} h)`
+        : `${wallTimeHr.toFixed(1)} h`;
+      prodTimeInfoEl.textContent = `${partText} — ${rounds} tanda${rounds===1?'':'s'} de impresión con ${parallel} impresora${parallel===1?'':'s'} en paralelo (${plates} placa${plates===1?'':'s'} en total)`;
+    } else {
+      prodTimeInfoEl.textContent = '—';
+    }
+  }
 
   // DATOS GENERALES
   const kwhUsed = printHr * powerKw;
