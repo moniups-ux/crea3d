@@ -560,7 +560,7 @@ input:focus, select:focus, textarea:focus {
               <div class="fg">
                 <label>Tiempo hombre</label>
                 <div class="input-u">
-                  <input type="number" id="f-labor" value="0" min="0" oninput="calcular()">
+                  <input type="number" id="f-labor" value="5" min="0" oninput="calcular()">
                   <span class="iu">min</span>
                 </div>
               </div>
@@ -581,8 +581,6 @@ input:focus, select:focus, textarea:focus {
                   <option value="tpu">TPU (Flexible)</option>
                   <option value="asa">ASA</option>
                   <option value="nylon">Nylon</option>
-                  <option value="resina">Resina Estándar</option>
-                  <option value="resina-pro">Resina Pro</option>
                   <option value="otro">Otro / Custom</option>
                 </select>
               </div>
@@ -606,7 +604,7 @@ input:focus, select:focus, textarea:focus {
               <div class="fg">
                 <label class="yellow-label">Costo por kg del material</label>
                 <div class="input-u">
-                  <input type="number" id="f-matkg" value="600" min="0" step="10" class="yellow-input" oninput="calcular()">
+                  <input type="number" id="f-matkg" value="400" min="0" step="10" class="yellow-input" oninput="calcular()">
                   <span class="iu">$/kg</span>
                 </div>
               </div>
@@ -859,6 +857,7 @@ input:focus, select:focus, textarea:focus {
                 <tr><td class="r-label">🌈 Color</td><td class="r-val" id="r-color">$0.00</td></tr>
                 <tr><td class="r-label">🚚 Envíos</td><td class="r-val" id="r-ship">$0.00</td></tr>
                 <tr class="section-row"><td colspan="2">Rentabilidad</td></tr>
+                <tr><td class="r-label" style="font-weight:700">💰 Total de gastos <span class="r-pct">(antes de ganancia)</span></td><td class="r-val" id="r-gastos" style="font-weight:700">$0.00</td></tr>
                 <tr class="highlight-row">
                   <td class="r-label">📈 Ganancia <span class="r-pct" id="r-profit-pct"></span></td>
                   <td class="r-val" id="r-profit">$0.00</td>
@@ -920,14 +919,12 @@ input:focus, select:focus, textarea:focus {
 <script>
 // ==================== MATERIAL PRICES ($/kg defaults) ====================
 const MAT_PRICES = {
-  pla:         600,
-  petg:        600,
-  abs:         600,
-  tpu:         450,
-  asa:         400,
-  nylon:       600,
-  resina:      550,
-  'resina-pro':850,
+  pla:         400,
+  petg:        400,
+  abs:         400,
+  tpu:         600,
+  asa:         800,
+  nylon:       800,
   otro:        350,
 };
 
@@ -1336,6 +1333,7 @@ function calcular() {
   document.getElementById('dg-kwh').textContent   = kwhUsed.toFixed(3);
   document.getElementById('dg-grams').textContent = (grams * qty).toFixed(0);
   document.getElementById('dg-gastos').textContent= fmt(totalGastos);
+  if(document.getElementById('r-gastos')) document.getElementById('r-gastos').textContent = fmt(totalGastos);
   document.getElementById('dg-unit-price').textContent = fmt(unitPrice);
 
   window._calc = { cLabor, cEnergy, cMaterial, cStl, cDepr, cWaste, cSetup, cRisk, cDesign, cPost, cProfit, cShip, cColor, cUrgency, cVolDiscount, cDiscount, cIva, totalGastos, total, qty, printMin, kwhUsed, grams, plates, unitPrice };
@@ -1394,11 +1392,11 @@ function setFormData(d) {
   document.getElementById('f-days').value = d.days ?? '0';
   document.getElementById('f-hr').value = d.hr ?? '0';
   document.getElementById('f-min').value = d.min ?? '0';
-  document.getElementById('f-labor').value = d.labor ?? '0';
+  document.getElementById('f-labor').value = d.labor ?? '5';
   document.getElementById('f-material').value = d.material || 'pla';
   document.getElementById('f-color').value = d.color ?? '0';
   document.getElementById('f-grams').value = d.grams ?? '0';
-  document.getElementById('f-matkg').value = d.matkg ?? '600';
+  document.getElementById('f-matkg').value = d.matkg ?? '400';
   document.getElementById('f-stl').value = d.stl ?? '0';
   document.getElementById('f-qty').value = d.qty ?? '1';
 
@@ -1613,10 +1611,10 @@ function resetForm() {
   document.getElementById('f-days').value    = '0';
   document.getElementById('f-hr').value      = '0';
   document.getElementById('f-min').value     = '0';
-  document.getElementById('f-labor').value   = '0';
+  document.getElementById('f-labor').value   = '5';
   document.getElementById('f-grams').value   = '0';
   document.getElementById('f-material').value= 'pla';
-  document.getElementById('f-matkg').value   = '250';
+  document.getElementById('f-matkg').value   = '400';
   document.getElementById('f-color').value   = '0';
   document.getElementById('f-stl').value     = '0';
   document.getElementById('f-qty').value     = '1';
