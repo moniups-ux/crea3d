@@ -153,6 +153,24 @@
   .card.impresoras{border-color:rgba(219,39,119,.35)}
   .card.impresoras:hover{border-color:rgba(244,114,182,.7);box-shadow:0 20px 40px rgba(0,0,0,.4),0 0 30px rgba(219,39,119,.25)}
   .card.impresoras .card-badge{background:rgba(219,39,119,.2);color:#f472b6;border:1px solid rgba(219,39,119,.3)}
+  /* Monitor: ocupa 2 espacios, icono grande a la izquierda */
+  .card.impresoras{grid-column:span 2;display:flex;align-items:center;gap:1.75rem;text-align:left;padding:2rem 2.25rem}
+  .card.impresoras .card-icon{font-size:96px;margin:0;flex-shrink:0;line-height:1}
+  .card.impresoras .card-title{font-size:24px}
+  .card.impresoras .card-desc{font-size:14px}
+  /* Pantalla grande: columna izquierda, a la altura de Cotizador y Servicios */
+  @media(min-width:1120px){
+    .container{max-width:1240px}
+    .cards{grid-template-columns:1.15fr 1fr 1fr 1fr}
+    .card.impresoras{grid-column:1;grid-row:1 / span 2;flex-direction:column;justify-content:center;text-align:center;gap:1.25rem;padding:2rem 1.5rem}
+    .card.impresoras .card-icon{font-size:120px}
+    .card{padding:2rem 1.1rem}
+    .card-badge{white-space:nowrap;font-size:10.5px}
+  }
+  @media(max-width:480px){
+    .card.impresoras{grid-column:auto;flex-direction:column;text-align:center;gap:1rem;padding:1.5rem 1.25rem}
+    .card.impresoras .card-icon{font-size:64px}
+  }
   .card-icon{
     font-size:48px;
     margin-bottom:1rem;
@@ -265,9 +283,11 @@
     <a href="impresoras.html" class="card impresoras">
       <span class="card-arrow">↗</span>
       <span class="card-icon">📡</span>
-      <div class="card-title">Monitor de Impresoras</div>
-      <div class="card-desc">Qué máquina está imprimiendo, qué archivo, cuánto le falta y cuáles están disponibles.</div>
-      <span class="card-badge">📡 EN VIVO</span>
+      <div>
+        <div class="card-title">Monitor de Impresoras</div>
+        <div class="card-desc">Qué máquina está imprimiendo, qué archivo, cuánto le falta y cuáles están disponibles.</div>
+        <span class="card-badge">📡 EN VIVO</span>
+      </div>
     </a>
 
   </div>
