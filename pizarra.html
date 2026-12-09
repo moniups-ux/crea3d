@@ -199,7 +199,7 @@ tr:hover td{background:#faf8ff}
 <div class="stats" style="grid-template-columns:repeat(3,1fr)">
   <div class="stat"><div class="stat-label" translate="no">Total registros</div><div class="stat-val" id="st-total">0</div></div>
   <div class="stat"><div class="stat-label" translate="no">Por entregar</div><div class="stat-val" id="st-pend">0</div></div>
-  <div class="stat"><div class="stat-label" translate="no">Cobrado total</div><div class="stat-val grn" id="st-cobrado">$0</div></div>
+  <div class="stat"><div class="stat-label" translate="no" id="st-cobrado-label">Cobrado total</div><div class="stat-val grn" id="st-cobrado">$0</div></div>
 </div>
 <div class="stats" id="stats-mes" style="grid-template-columns:repeat(3,1fr);margin-top:-5px">
   <div class="stat" style="border-top:3px solid #7c3aed">
@@ -625,7 +625,11 @@ function delOrder(id){if(confirm('¿Eliminar este registro?')){pedidos=pedidos.f
 function updateStats(){
   document.getElementById('st-total').textContent=pedidos.length;
   document.getElementById('st-pend').textContent=pedidos.filter(p=>!p.estados.includes('entregado')).length;
-  document.getElementById('st-cobrado').textContent=fmt(pedidos.reduce((a,p)=>a+calcCobrado(p),0));
+  // Cobrado del AÑO seleccionado (si el filtro de año está en "Todos", suma todos los años)
+  var anioSel=document.getElementById('f-anio').value;
+  var pedidosAnio=anioSel?pedidos.filter(function(p){var fr=p.tipo==='cita'?p.fechaCita:p.fecha;return fr&&fr.split('-')[0]===anioSel;}):pedidos;
+  document.getElementById('st-cobrado').textContent=fmt(pedidosAnio.reduce((a,p)=>a+calcCobrado(p),0));
+  document.getElementById('st-cobrado-label').textContent=anioSel?'Cobrado total — '+anioSel:'Cobrado total — todos los años';
   document.getElementById('subtitle').textContent=`${pedidos.length} registro${pedidos.length!==1?'s':''}`;
 
   // Stats por mes seleccionado
