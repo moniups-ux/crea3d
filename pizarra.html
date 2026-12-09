@@ -6,6 +6,7 @@
 <title>Pizarra de Pedidos - Crea3D Cancún</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.44.0/tabler-icons.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 body{font-family:'Inter',system-ui,sans-serif;background:#f8f7ff;color:#1a1a2e;min-height:100vh}
@@ -22,6 +23,11 @@ body{font-family:'Inter',system-ui,sans-serif;background:#f8f7ff;color:#1a1a2e;m
 .top-btns{display:flex;gap:6px;flex-wrap:wrap}
 .btn-top{border:1px solid rgba(255,255,255,.25);color:#fff;padding:7px 11px;border-radius:8px;font-size:12px;cursor:pointer;display:flex;align-items:center;gap:5px;font-family:inherit;background:rgba(255,255,255,.15)}
 .btn-top:hover{background:rgba(255,255,255,.28)}
+.srv-sel{display:flex;gap:6px;flex-wrap:wrap}
+.srv-sel button{flex:1;min-width:110px;padding:9px 8px;border:1.5px solid #ddd6fe;background:#faf8ff;border-radius:9px;font-size:12.5px;font-weight:600;color:#5b21b6;cursor:pointer;font-family:inherit}
+.srv-sel button.on{background:#7c3aed;border-color:#7c3aed;color:#fff}
+.srv-badge{display:inline-block;margin-top:3px;padding:1px 8px;border-radius:20px;font-size:10.5px;font-weight:700;background:#ede9fe;color:#6d28d9}
+.cli-tel{display:block;font-size:11.5px;font-weight:400;color:#6b7280;margin-top:1px}
 .btn-new{background:#7c3aed;border:none;color:#fff;padding:7px 14px;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:5px;font-family:inherit}
 .btn-new:hover{background:#6d28d9}
 
@@ -325,6 +331,7 @@ tr:hover td{background:#faf8ff}
     </div>
     <div class="form-section active" id="form-pedido">
       <div class="field"><label>Cliente</label><input id="p-cliente" placeholder="Nombre del cliente"></div>
+      <div class="field"><label>Teléfono</label><input id="p-tel" type="tel" placeholder="Ej. 998 123 4567"></div>
       <div class="field-row">
         <div class="field"><label>Fecha pedido</label><input id="p-fecha" type="date"></div>
         <div class="field"><label>Fecha entrega</label><input id="p-entrega" type="date"></div>
@@ -332,6 +339,13 @@ tr:hover td{background:#faf8ff}
       <div class="field-row">
         <div class="field"><label>Total a pagar ($)</label><input id="p-total" type="number" min="0" placeholder="0.00"></div>
         <div class="field"><label>Anticipo ($)</label><input id="p-anticipo" type="number" min="0" placeholder="0.00"></div>
+      </div>
+      <div class="field"><label>Tipo de servicio</label>
+        <div class="srv-sel" id="p-servicio">
+          <button type="button" data-v="Impresión" onclick="setServicio('p',this.dataset.v)">🖨️ Impresión</button>
+          <button type="button" data-v="Diseño" onclick="setServicio('p',this.dataset.v)">✏️ Diseño</button>
+          <button type="button" data-v="Impresión + Diseño" onclick="setServicio('p',this.dataset.v)">🖨️+✏️ Impresión + Diseño</button>
+        </div>
       </div>
       <div class="field"><label>Descripción del pedido</label><textarea id="p-nota" placeholder="Descripción, detalles, medidas, colores..."></textarea></div>
       <div class="field">
@@ -348,13 +362,22 @@ tr:hover td{background:#faf8ff}
     </div>
     <div class="form-section" id="form-cita">
       <div class="field"><label>Nombre del cliente</label><input id="c-cliente" placeholder="Nombre del cliente"></div>
+      <div class="field"><label>Teléfono</label><input id="c-tel" type="tel" placeholder="Ej. 998 123 4567"></div>
       <div class="field-row">
         <div class="field"><label>Fecha de la cita</label><input id="c-fecha" type="date"></div>
         <div class="field"><label>Hora de la cita</label><input id="c-hora" type="time"></div>
       </div>
+      <div class="field"><label>Tipo de servicio</label>
+        <div class="srv-sel" id="c-servicio">
+          <button type="button" data-v="Impresión" onclick="setServicio('c',this.dataset.v)">🖨️ Impresión</button>
+          <button type="button" data-v="Diseño" onclick="setServicio('c',this.dataset.v)">✏️ Diseño</button>
+          <button type="button" data-v="Impresión + Diseño" onclick="setServicio('c',this.dataset.v)">🖨️+✏️ Impresión + Diseño</button>
+        </div>
+      </div>
       <div class="field"><label>Nota</label><textarea id="c-nota" placeholder="Indicaciones, motivo de la cita, detalles..."></textarea></div>
     </div>
     <div class="mactions">
+      <button class="btn-cancel" id="btn-nota-modal" style="display:none;color:#059669;border-color:#6ee7b7" onclick="const i=editId;saveOrder();setTimeout(()=>notaVenta(i),400)">🧾 Guardar y descargar nota</button>
       <button class="btn-cancel" onclick="closeModal()">Cancelar</button>
       <button class="btn-save" onclick="saveOrder()">Guardar</button>
     </div>
@@ -515,7 +538,7 @@ function getFiltered(){
 
   // Función para filtrar por texto y estados
   function porTexto(p){
-    const mq=!q||(p.cliente||'').toLowerCase().includes(q)||(p.nota||'').toLowerCase().includes(q);
+    const mq=!q||(p.cliente||'').toLowerCase().includes(q)||(p.nota||'').toLowerCase().includes(q)||(p.telefono||'').replace(/\s/g,'').includes(q.replace(/\s/g,''))||(p.servicio||'').toLowerCase().includes(q);
     const me=!filterSel.length||p.estados.some(k=>filterSel.includes(k));
     return mq&&me;
   }
@@ -564,7 +587,7 @@ function getFiltered_UNUSED(){
   document.getElementById('count-entregados').textContent=pedidos.filter(p=>esPagadoYEntregado(p)).length;
   
   const filtered=base.filter(p=>{
-    const mq=!q||(p.cliente||'').toLowerCase().includes(q)||(p.nota||'').toLowerCase().includes(q);
+    const mq=!q||(p.cliente||'').toLowerCase().includes(q)||(p.nota||'').toLowerCase().includes(q)||(p.telefono||'').replace(/\s/g,'').includes(q.replace(/\s/g,''))||(p.servicio||'').toLowerCase().includes(q);
     const me=!filterSel.length||p.estados.some(k=>filterSel.includes(k));
     let mf=true;
     const fr=p.tipo==='cita'?p.fechaCita:p.fecha;
@@ -603,7 +626,7 @@ function renderTable(){
     const thumb=p.foto?`<img src="${p.foto}" class="nota-thumb" onclick="openLightbox('${p.id}')" title="Ver foto">`:'';
     const nc=p.nota?p.nota.slice(0,35)+(p.nota.length>35?'…':''):'';
     return`<tr>
-      <td>${tb}</td><td>${fc}</td><td style="font-weight:600">${p.cliente||'—'}</td>
+      <td>${tb}</td><td>${fc}</td><td style="font-weight:600">${cliCell(p)}</td>
       <td>${tCol}</td><td>${aCol}</td>
       <td>
         <div class="etags">${tags||'<span style="font-size:11px;color:#9ca3af">Sin estado</span>'}</div>
@@ -612,6 +635,7 @@ function renderTable(){
       <td>${entCol}</td>
       <td class="nota-cell">${nc||'—'}${thumb}</td>
       <td><div class="acc-btns">
+        ${p.tipo!=='cita'?`<button class="btn-edit" title="Descargar nota de venta" onclick="notaVenta('${p.id}')" style="color:#059669">🧾</button>`:''}
         <button class="btn-edit" onclick="openModal('${p.id}')"><i class="ti ti-edit"></i></button>
         <button class="btn-del" onclick="delOrder('${p.id}')"><i class="ti ti-trash"></i></button>
       </div></td>
@@ -636,7 +660,7 @@ function updateStats(){
   var mes=document.getElementById('f-mes').value;
   var anio=document.getElementById('f-anio').value;
   var now=new Date();
-  var mLabel=mes&&anio?getNombreMes(mes)+' '+anio:(getNombreMes(String(now.getMonth()+1))+' '+now.getFullYear());
+  var mLabel=mes?getNombreMes(mes)+(anio?' '+anio:' (todos los años)'):(anio?'todo '+anio:'todos los años');
   
   // Filtrar pedidos del mes
   var pedidosMes=pedidos.filter(function(p){
@@ -669,7 +693,7 @@ function updateStats(){
   document.getElementById('st-mes-pend-sub').textContent=pendMes+' pedido'+(pendMes!==1?'s':'')+' pendiente'+(pendMes!==1?'s':'');
   document.getElementById('st-mes-total-label').textContent='Total facturado — '+mLabel;
   document.getElementById('st-mes-total').textContent=fmt(totalMes);
-  document.getElementById('st-mes-total-sub').textContent=pedidosMes.length+' pedido'+(pedidosMes.length!==1?'s':'')+' en el mes';
+  document.getElementById('st-mes-total-sub').textContent=pedidosMes.length+' pedido'+(pedidosMes.length!==1?'s':'')+(mes?' en el mes':'');
 }
 
 var MESES=['','Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
@@ -730,6 +754,14 @@ function removeFoto(prevId,remId,inpId){
   document.getElementById(remId).style.display='none';document.getElementById(inpId).value='';
 }
 
+function setServicio(pre,v){
+  document.querySelectorAll('#'+pre+'-servicio button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
+}
+function getServicio(pre){ const b=document.querySelector('#'+pre+'-servicio button.on'); return b?b.dataset.v:''; }
+function extraCampos(pre){ return {telefono:document.getElementById(pre+'-tel').value.trim(), servicio:getServicio(pre)}; }
+function cliCell(p){
+  return `${p.cliente||'—'}${p.telefono?`<span class="cli-tel">📞 ${p.telefono}</span>`:''}${p.servicio?`<span class="srv-badge">${p.servicio}</span>`:''}`;
+}
 function openModal(id){
   editId=id||null;fotoDataURL='';
   removeFoto('p-foto-preview','p-foto-remove','p-foto-input');
@@ -743,6 +775,7 @@ function openModal(id){
       document.getElementById('c-fecha').value=p.fechaCita||'';
       document.getElementById('c-hora').value=p.horaCita||'';
       document.getElementById('c-nota').value=p.nota||'';
+      document.getElementById('c-tel').value=p.telefono||'';setServicio('c',p.servicio||'');
     } else {
       document.getElementById('p-cliente').value=p.cliente||'';
       document.getElementById('p-fecha').value=p.fecha||'';
@@ -750,15 +783,18 @@ function openModal(id){
       document.getElementById('p-total').value=p.total||'';
       document.getElementById('p-anticipo').value=p.anticipo||'';
       document.getElementById('p-nota').value=p.nota||'';
+      document.getElementById('p-tel').value=p.telefono||'';setServicio('p',p.servicio||'');
       if(p.foto){fotoDataURL=p.foto;const i=document.getElementById('p-foto-preview');i.src=p.foto;i.style.display='block';document.getElementById('p-foto-remove').style.display='inline-flex';}
     }
   } else {
     document.getElementById('modal-title').textContent='Nuevo registro';
     wrap.style.display='block';tipoActual='pedido';setTipo('pedido');
-    ['p-cliente','p-entrega','p-total','p-anticipo','p-nota','c-cliente','c-nota'].forEach(i=>document.getElementById(i).value='');
+    ['p-cliente','p-tel','p-entrega','p-total','p-anticipo','p-nota','c-cliente','c-tel','c-nota'].forEach(i=>document.getElementById(i).value='');
+    setServicio('p','');setServicio('c','');
     const h=new Date().toISOString().slice(0,10);
     document.getElementById('p-fecha').value=h;document.getElementById('c-fecha').value=h;document.getElementById('c-hora').value='';
   }
+  document.getElementById('btn-nota-modal').style.display=(editId&&tipoActual!=='cita')?'':'none';
   document.getElementById('modal-bg').classList.add('open');
 }
 function closeModal(){document.getElementById('modal-bg').classList.remove('open');editId=null;}
@@ -768,8 +804,8 @@ function saveOrder(){
   if(tipoActual==='cita'){
     const cl=document.getElementById('c-cliente').value.trim();
     if(!cl){document.getElementById('c-cliente').focus();return;}
-    if(editId){const p=pedidos.find(x=>x.id===editId);p.cliente=cl;p.fechaCita=document.getElementById('c-fecha').value;p.horaCita=document.getElementById('c-hora').value;p.nota=document.getElementById('c-nota').value;}
-    else pedidos.unshift({id:Date.now().toString(),tipo:'cita',cliente:cl,fechaCita:document.getElementById('c-fecha').value,horaCita:document.getElementById('c-hora').value,nota:document.getElementById('c-nota').value,foto:'',estados:['cita'],total:'',anticipo:''});
+    if(editId){const p=pedidos.find(x=>x.id===editId);p.cliente=cl;p.fechaCita=document.getElementById('c-fecha').value;p.horaCita=document.getElementById('c-hora').value;p.nota=document.getElementById('c-nota').value;Object.assign(p,extraCampos('c'));}
+    else pedidos.unshift({...extraCampos('c'),id:Date.now().toString(),tipo:'cita',cliente:cl,fechaCita:document.getElementById('c-fecha').value,horaCita:document.getElementById('c-hora').value,nota:document.getElementById('c-nota').value,foto:'',estados:['cita'],total:'',anticipo:''});
   } else {
     const cl=document.getElementById('p-cliente').value.trim();
     if(!cl){document.getElementById('p-cliente').focus();return;}
@@ -777,19 +813,19 @@ function saveOrder(){
       const p=pedidos.find(x=>x.id===editId);
       p.cliente=cl;p.fecha=document.getElementById('p-fecha').value;p.entrega=document.getElementById('p-entrega').value;
       p.total=document.getElementById('p-total').value;p.anticipo=document.getElementById('p-anticipo').value;
-      p.nota=document.getElementById('p-nota').value;if(fotoDataURL)p.foto=fotoDataURL;
+      p.nota=document.getElementById('p-nota').value;if(fotoDataURL)p.foto=fotoDataURL;Object.assign(p,extraCampos('p'));
     } else {
-      pedidos.unshift({id:Date.now().toString(),tipo:'pedido',cliente:cl,fecha:document.getElementById('p-fecha').value,entrega:document.getElementById('p-entrega').value,total:document.getElementById('p-total').value,anticipo:document.getElementById('p-anticipo').value,nota:document.getElementById('p-nota').value,foto:fotoDataURL,estados:[]});
+      pedidos.unshift({...extraCampos('p'),id:Date.now().toString(),tipo:'pedido',cliente:cl,fecha:document.getElementById('p-fecha').value,entrega:document.getElementById('p-entrega').value,total:document.getElementById('p-total').value,anticipo:document.getElementById('p-anticipo').value,nota:document.getElementById('p-nota').value,foto:fotoDataURL,estados:[]});
     }
   }
   closeModal();renderTable();
 }
 
 function exportCSV(){
-  const rows=[['Tipo','Fecha','Cliente','Total','Anticipo','Cobrado','Saldo','Estados','Entrega/Cita','Hora','Nota']];
+  const rows=[['Tipo','Fecha','Cliente','Teléfono','Servicio','Total','Anticipo','Cobrado','Saldo','Estados','Entrega/Cita','Hora','Nota']];
   pedidos.forEach(p=>{
     const c=calcCobrado(p),s=Math.max(0,(Number(p.total)||0)-c);
-    rows.push([p.tipo==='cita'?'Cita':'Pedido',p.tipo==='cita'?fmtD(p.fechaCita):fmtD(p.fecha),p.cliente||'',p.total||'',p.anticipo||'',c,s,p.estados.map(k=>eInfoFor(k,p.tipo).label).join(' | '),p.tipo==='cita'?fmtD(p.fechaCita):fmtD(p.entrega),p.horaCita||'',p.nota||'']);
+    rows.push([p.tipo==='cita'?'Cita':'Pedido',p.tipo==='cita'?fmtD(p.fechaCita):fmtD(p.fecha),p.cliente||'',p.telefono||'',p.servicio||'',p.total||'',p.anticipo||'',c,s,p.estados.map(k=>eInfoFor(k,p.tipo).label).join(' | '),p.tipo==='cita'?fmtD(p.fechaCita):fmtD(p.entrega),p.horaCita||'',p.nota||'']);
   });
   const csv=rows.map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n');
   const a=document.createElement('a');a.href='data:text/csv;charset=utf-8,\uFEFF'+encodeURIComponent(csv);a.download='pedidos.csv';a.click();
@@ -854,7 +890,7 @@ function renderMobile(list){
       <div class="card-pedido-header">
         <div>
           ${tb}
-          <div class="card-pedido-titulo" style="margin-top:5px">${p.cliente||'—'}</div>
+          <div class="card-pedido-titulo" style="margin-top:5px">${cliCell(p)}</div>
         </div>
         <div class="card-pedido-fecha">${fc}</div>
       </div>
@@ -870,6 +906,7 @@ function renderMobile(list){
       ${ec?`<div class="cita-info">📅 ${fmtD(p.fechaCita)} ${p.horaCita?'⏰ '+fmtH(p.horaCita):''}</div>`:''}
       ${thumb}
       <div class="card-pedido-actions">
+        ${p.tipo!=='cita'?`<button class="btn-edit" style="flex:1;justify-content:center;display:flex;color:#059669" onclick="notaVenta('${p.id}')">🧾 Nota</button>`:''}
         <button class="btn-edit" style="flex:1;justify-content:center;display:flex" onclick="openModal('${p.id}')"><i class="ti ti-edit"></i> Editar</button>
         <button class="btn-del" style="flex:1;justify-content:center;display:flex" onclick="delOrder('${p.id}')"><i class="ti ti-trash"></i> Eliminar</button>
       </div>
@@ -999,6 +1036,7 @@ window.saveOrder = async function(){
         p.fechaCita = nuevaFecha;
         p.horaCita = nuevaHora;
         p.nota = document.getElementById('c-nota').value;
+        Object.assign(p, extraCampos('c'));
         await fbSave(p);
       }
     } else {
@@ -1016,6 +1054,7 @@ window.saveOrder = async function(){
         notifDiaEnviado: false,
         notif30Enviado: false
       };
+      Object.assign(np, extraCampos('c'));
       await fbSave(np);
     }
 
@@ -1033,6 +1072,7 @@ window.saveOrder = async function(){
         p.anticipo = document.getElementById('p-anticipo').value;
         p.nota = document.getElementById('p-nota').value;
         if(fotoDataURL) p.foto = fotoDataURL;
+        Object.assign(p, extraCampos('p'));
         await fbSave(p);
       }
     } else {
@@ -1048,12 +1088,132 @@ window.saveOrder = async function(){
         foto: fotoDataURL || '',
         estados: []
       };
+      Object.assign(np, extraCampos('p'));
       await fbSave(np);
     }
   }
 
   closeModal();
 };
+
+
+// =====================================================================
+//  NOTA DE VENTA (PDF para el cliente)
+// =====================================================================
+const NEGOCIO={nombre:'Crea3D Cancún',lema:'Soluciones en Impresión 3D',titular:'Monica Patricia Paredes Quintal',
+  tel:'998 401 1314',email:'crea3dcancun@gmail.com',web:'www.crea3dcancun.com',dir:'SM 221 MZA 22 LOTE 13, Calle 86, CP 77517, Cancún, Q. Roo'};
+let _logoSmall=null;
+function logoPequeno(){
+  return new Promise(res=>{
+    if(_logoSmall) return res(_logoSmall);
+    const src=document.getElementById('logoImg').src; if(!src) return res(null);
+    const im=new Image();
+    im.onload=()=>{const c=document.createElement('canvas');c.width=c.height=220;const x=c.getContext('2d');x.fillStyle='#000';x.fillRect(0,0,220,220);x.drawImage(im,0,0,220,220);_logoSmall=c.toDataURL('image/jpeg',0.9);res(_logoSmall);};
+    im.onerror=()=>res(null); im.src=src;
+  });
+}
+function fotoParaPDF(src){
+  return new Promise(res=>{
+    if(!src) return res(null);
+    const im=new Image();
+    im.onload=()=>{const m=500,s=Math.min(1,m/Math.max(im.width,im.height));const c=document.createElement('canvas');c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);
+      const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);res({url:c.toDataURL('image/jpeg',0.85),w:c.width,h:c.height});};
+    im.onerror=()=>res(null); im.src=src;
+  });
+}
+function asignarFolio(p){
+  if(p.folio) return p.folio;
+  const max=pedidos.reduce((m,x)=>Math.max(m,parseInt(x.folio)||0),0);
+  p.folio=String(max+1).padStart(4,'0');
+  try{ if(typeof fbSave==='function') fbSave(p); }catch(e){}
+  return p.folio;
+}
+async function notaVenta(id){
+  const p=pedidos.find(x=>x.id===id); if(!p) return;
+  if(!window.jspdf){alert('Cargando librería de PDF, intenta en un momento.');return;}
+  const {jsPDF}=window.jspdf;
+  const doc=new jsPDF({unit:'mm',format:'letter'});
+  const W=215.9, M=16, morado=[91,33,182], moradoClaro=[237,233,254], gris=[107,114,128];
+  const folio=asignarFolio(p);
+  const total=Number(p.total)||0, cobrado=calcCobrado(p), saldo=Math.max(0,total-cobrado), pagado=saldo<=0&&total>0;
+  const fmtM=n=>'$'+(Number(n)||0).toLocaleString('es-MX',{minimumFractionDigits:2,maximumFractionDigits:2});
+  const fD=s=>{if(!s)return '—';const[a,m,d]=s.split('-');return d+'/'+m+'/'+a;};
+
+  // Encabezado
+  doc.setFillColor(...morado); doc.rect(0,0,W,47,'F');
+  const logo=await logoPequeno(); if(logo) doc.addImage(logo,'JPEG',M,9,29,29);
+  doc.setTextColor(255); doc.setFont('helvetica','bold'); doc.setFontSize(20); doc.text(NEGOCIO.nombre,M+34,14);
+  doc.setFont('helvetica','normal'); doc.setFontSize(11); doc.text(NEGOCIO.lema,M+34,20.5);
+  doc.setFont('helvetica','bold'); doc.setFontSize(12.5);
+  doc.text('Tel. '+NEGOCIO.tel,M+34,27.5);
+  doc.text(NEGOCIO.email,M+34,34);
+  doc.text(NEGOCIO.web,M+34,40.5);
+  doc.link(M+34,36,doc.getTextWidth(NEGOCIO.web),6,{url:'https://'+NEGOCIO.web});
+  doc.setFont('helvetica','bold'); doc.setFontSize(16); doc.text('NOTA DE VENTA',W-M,15,{align:'right'});
+  doc.setFontSize(12); doc.text('Folio N° '+folio,W-M,23,{align:'right'});
+  doc.setFont('helvetica','normal'); doc.text('Emitida: '+new Date().toLocaleDateString('es-MX'),W-M,30,{align:'right'});
+
+  // Datos del cliente (todos los valores con la misma letra y tamaño)
+  let y=56;
+  doc.setFillColor(...moradoClaro); doc.roundedRect(M,y,W-2*M,38,3,3,'F');
+  const campo=(lbl,val,x,yy)=>{
+    doc.setTextColor(...morado); doc.setFont('helvetica','bold'); doc.setFontSize(9); doc.text(lbl,x,yy);
+    doc.setTextColor(20); doc.setFont('helvetica','bold'); doc.setFontSize(12); doc.text(String(val||'—'),x,yy+6.5);
+  };
+  campo('CLIENTE',p.cliente,M+5,y+8);
+  campo('FECHA DEL PEDIDO',fD(p.fecha),W/2+5,y+8);
+  campo('TELÉFONO',p.telefono,M+5,y+24);
+  campo('FECHA DE ENTREGA',fD(p.entrega),W/2+5,y+24);
+
+  // Tabla del servicio
+  y+=48;
+  doc.autoTable({
+    startY:y, margin:{left:M,right:M},
+    head:[['Servicio','Descripción','Importe']],
+    body:[[p.servicio||'Servicio de impresión 3D', p.nota||'—', fmtM(total)]],
+    styles:{fontSize:10,cellPadding:4,valign:'top'}, headStyles:{fillColor:morado,textColor:255,fontStyle:'bold'},
+    columnStyles:{0:{cellWidth:42,fontStyle:'bold'},2:{cellWidth:32,halign:'right'}}
+  });
+  y=doc.lastAutoTable.finalY+8;
+
+  // Totales
+  const bx=W-M-80;
+  const fila=(lbl,val,bold,color)=>{doc.setFont('helvetica',bold?'bold':'normal');doc.setFontSize(bold?13:10.5);doc.setTextColor(...(color||[40,40,40]));
+    doc.text(lbl,bx,y);doc.text(val,W-M,y,{align:'right'});y+=bold?9:7;};
+  fila('Total del servicio',fmtM(total),true);
+  fila(pagado?'Pagado':'Anticipo',fmtM(cobrado),true,[5,150,105]);
+  doc.setDrawColor(...morado); doc.setLineWidth(0.5); doc.line(bx,y-3.5,W-M,y-3.5); y+=2;
+  // Verde = pagado · Naranja = dejó anticipo y falta el resto · Rojo = no ha pagado nada
+  const colSaldo = saldo<=0 ? [5,150,105] : (cobrado>0 ? [234,88,12] : [220,38,38]);
+  fila(pagado?'SALDO':'SALDO PENDIENTE',fmtM(saldo),true,colSaldo);
+
+  // Sello pagado
+  if(pagado){
+    doc.setDrawColor(5,150,105); doc.setTextColor(5,150,105); doc.setLineWidth(1);
+    doc.roundedRect(M+4,y-26,52,16,3,3,'S'); doc.setFont('helvetica','bold'); doc.setFontSize(18); doc.text('PAGADO',M+30,y-15,{align:'center'});
+  }
+
+  // Foto del trabajo
+  const foto=await fotoParaPDF(p.foto);
+  if(foto){
+    y+=4; const maxW=70,maxH=60, s=Math.min(maxW/foto.w,maxH/foto.h); const fw=foto.w*s, fh=foto.h*s;
+    if(y+fh+10>262){doc.addPage();y=20;}
+    doc.setTextColor(...gris); doc.setFont('helvetica','bold'); doc.setFontSize(9); doc.text('FOTO DEL TRABAJO',M,y); y+=3;
+    doc.addImage(foto.url,'JPEG',M,y,fw,fh); y+=fh+6;
+  }
+
+  // Pie
+  const py=262;
+  doc.setDrawColor(220); doc.setLineWidth(0.3); doc.line(M,py-8,W-M,py-8);
+  doc.setTextColor(...gris); doc.setFont('helvetica','normal'); doc.setFontSize(8.5);
+  doc.text('Este documento es un comprobante del servicio realizado. No es un comprobante fiscal (CFDI).',W/2,py-3,{align:'center'});
+  doc.text(NEGOCIO.titular+'  ·  '+NEGOCIO.dir,W/2,py+2,{align:'center'});
+  doc.setTextColor(...morado); doc.setFont('helvetica','bold'); doc.setFontSize(10);
+  doc.text('¡Gracias por su preferencia!  ·  Creamos soluciones que no existen en el mercado',W/2,py+9,{align:'center'});
+
+  const nom=String(p.cliente||'cliente').replace(/[^A-Za-z0-9ÁÉÍÓÚáéíóúÑñ ]/g,'').trim().replace(/\s+/g,'_');
+  doc.save('Nota_venta_'+folio+'_'+nom+'.pdf');
+}
 
 // ── Sobrescribir delOrder ────────────────────────────────────
 window.delOrder = async function(id){
