@@ -156,6 +156,15 @@ var _fotosCol=_fdb.collection('inventario_fotos');  // una foto por producto (do
   .grp summary .arr{margin-left:auto;color:var(--muted);transition:transform .2s}
   .grp[open] summary .arr{transform:rotate(90deg)}
   .grp .grid{padding:14px}
+  .car .img{touch-action:pan-y}
+  .car-nav{position:absolute;top:50%;transform:translateY(-50%);width:38px;height:38px;border-radius:50%;border:none;background:rgba(17,24,39,.6);color:#fff;font-size:22px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;z-index:2}
+  .car-nav:hover{background:rgba(17,24,39,.85)}
+  .car-nav.l{left:8px} .car-nav.r{right:8px}
+  .car-count{position:absolute;top:8px;right:8px;background:rgba(17,24,39,.65);color:#fff;font-size:12px;font-weight:700;padding:3px 9px;border-radius:20px}
+  .car-dots{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 2px}
+  .car-dots button{border:1.5px solid var(--border);background:#fff;border-radius:20px;padding:3px 9px;font-size:11.5px;font-weight:600;cursor:pointer;color:#374151}
+  .car-dots button.on{background:#111827;color:#fff;border-color:#111827}
+  .car-dots button.out{color:#b91c1c;text-decoration:line-through}
   .selrow{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
   .selrow select{width:auto;font-size:16px;font-weight:700;padding:10px 14px}
   .bars td{padding:7px 10px}
@@ -395,6 +404,17 @@ var _fotosCol=_fdb.collection('inventario_fotos');  // una foto por producto (do
       </table></div>
       <div class="empty" id="historialEmpty" style="display:none">Aún no hay movimientos.</div>
     </div>
+    <div class="panel" style="border:2px solid #fecaca">
+      <h2>🧹 Empezar de cero</h2>
+      <p class="help">Borra <b>todo el inventario</b>: productos, fotos, compras, ventas y bajas. La Pizarra, Cotizaciones y Servicios no se tocan.<br>
+      Antes de borrar se descarga un <b>archivo de respaldo</b> a tu computadora, por si lo necesitas recuperar.</p>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <button class="btn" style="background:#dc2626;color:#fff" onclick="empezarDeCero()">🗑 Borrar todo y empezar de cero</button>
+        <button class="btn gray" onclick="descargarRespaldo()">💾 Solo descargar respaldo</button>
+        <button class="btn gray" onclick="document.getElementById('restore-file').click()">♻️ Restaurar un respaldo</button>
+        <input type="file" id="restore-file" accept=".json" style="display:none" onchange="restaurarRespaldo(this)">
+      </div>
+    </div>
   </section>
 </main>
 
@@ -578,7 +598,7 @@ function renderProductos(){
 function renderPicker(mode){
   renderChips(mode);
   const list = filtered(mode);
-  document.getElementById('grid-'+mode).innerHTML = list.length ? list.map(p=>cardHTML(p,mode)).join('')
+  document.getElementById('grid-'+mode).innerHTML = list.length ? (mode==='baja' ? list.map(p=>cardHTML(p,mode)).join('') : carruselesHTML(list,mode))
     : `<div class="empty" style="grid-column:1/-1">${DATA.products.length?'No encontré productos con esa búsqueda.':'Aún no hay productos.'}</div>`;
 }
 function goPick(mode,id){ showView(mode); pickProduct(mode,id); }
@@ -945,7 +965,7 @@ function renderInicio(){
     const open = window._grpOpen[g]!==false;
     return `<details class="grp" ${open?'open':''} ontoggle="window._grpOpen['${g}']=this.open">
       <summary>${ic} ${esc(g)} <span class="cnt">${ps.length} producto${ps.length!==1?'s':''} · ${piezas} pieza${piezas!==1?'s':''}</span><span class="arr">▶</span></summary>
-      <div class="grid">${ps.map(p=>cardHTML(p,'inicio')).join('')}</div></details>`;
+      <div class="grid">${carruselesHTML(ps)}</div></details>`;
   }).join('') : '<div class="empty">No tienes productos en existencia todavía.</div>';
 
   document.getElementById('lowStockGrid').innerHTML = alerta.length ? alerta.map(p=>cardHTML(p,'inicio')).join('')
@@ -957,6 +977,68 @@ function renderInicio(){
   ].sort((a,b)=>b.f.localeCompare(a.f)||b.id-a.id).slice(0,10);
   if(document.getElementById('recentMoves')) document.getElementById('recentMoves').innerHTML = moves.length ? moves.map(m=>{const p=findP(m.pid);return `<tr><td>${photoHTML(m.pid,p?p.categoria:'','mini')}</td><td>${m.f}</td><td>${m.t}</td><td>${esc(m.n)}</td><td>${m.q}</td><td>${fmt(m.tot)}</td></tr>`;}).join('')
     : '<tr><td colspan="6" class="empty">Sin movimientos todavía.</td></tr>';
+}
+
+
+// =====================================================================
+//  CARRUSEL (solo en Inicio): mismo material + misma marca/proveedor + mismo precio
+// =====================================================================
+const _car = {};      // id de carrusel -> {ids:[productIds], i:índice actual}
+function carruselesHTML(ps, mode){
+  mode = mode || 'inicio';
+  const clusters = {}, orden = [];
+  ps.forEach(p=>{
+    const k = [(p.nombre||'').toUpperCase(), (p.marca||p.proveedor||'').toUpperCase().trim(), Number(p.precioVenta)||0].join('|');
+    if(!clusters[k]){ clusters[k]=[]; orden.push(k); }
+    clusters[k].push(p);
+  });
+  return orden.map(k=>{
+    const g = clusters[k];
+    if(g.length===1) return cardHTML(g[0],mode);
+    const id = 'car-' + mode + '-' + k.replace(/[^A-Za-z0-9]/g,'_');
+    const prev = _car[id];
+    const ids = g.map(p=>p.id);
+    let i = prev ? Math.max(0, ids.indexOf(prev.ids[prev.i])) : 0;
+    const selId = mode==='vender'?venta.pid:mode==='comprar'?compra.pid:null;
+    if(selId && ids.includes(selId)) i = ids.indexOf(selId);   // muestra el color que está seleccionado
+    _car[id] = {ids, i, mode};
+    const pick = mode!=='inicio';
+    const sel = pick && selId && ids.includes(selId);
+    return `<div class="prod car ${pick?'pick':''} ${sel?'sel':''}" id="${id}" ${pick?`onclick="carPick('${id}')"`:''}>${carInner(id)}</div>`;
+  }).join('');
+}
+function carInner(id){
+  const c = _car[id], p = findP(c.ids[c.i]); if(!p) return '';
+  const s = stockInfo(p), n = c.ids.length;
+  const piezas = c.ids.reduce((t,x)=>{const q=findP(x);return t+(q?Math.max(0,q.existencia):0);},0);
+  const dots = c.ids.map((x,j)=>{const q=findP(x);return `<button class="${j===c.i?'on':''} ${q&&q.existencia<=0?'out':''}" onclick="event.stopPropagation();carGo('${id}',${j},true)">${esc((q&&q.color)||'—')}</button>`;}).join('');
+  return `<div class="img" ontouchstart="carTouch(event,'${id}')" ontouchend="carTouch(event,'${id}')">${photoHTML(p.id,p.categoria)}
+      <span class="stock ${s.cls}">${s.txt}</span><span class="car-count">${c.i+1} / ${n}</span>
+      <button class="car-nav l" onclick="event.stopPropagation();carMove('${id}',-1)" aria-label="Anterior">‹</button>
+      <button class="car-nav r" onclick="event.stopPropagation();carMove('${id}',1)" aria-label="Siguiente">›</button></div>
+    <div class="body">
+      <div class="name">${esc(prodName(p))}</div>
+      <div class="sub">${esc([p.marca,p.presentacion].filter(Boolean).join(' · ')||p.categoria)} · ${n} colores · ${piezas} pzs</div>
+      <div class="car-dots">${dots}</div>
+      <div class="price">${c.mode==='comprar'?fmt(p.costoCompra)+' <span style="font-size:12px;color:var(--muted);font-weight:600">costo</span>':fmt(p.precioVenta)}</div>
+      ${c.mode==='inicio'?`<div class="btns">
+        <button class="b-sell" onclick="goPick('vender',${p.id})">💵 Vender</button>
+        <button class="b-buy" onclick="goPick('comprar',${p.id})">🛒 Surtir</button>
+        <button class="b-edit" title="Editar" onclick="openProductModal(${p.id})">✏️</button></div>`
+      :`<div class="sub" style="margin-top:6px;font-weight:600;color:#374151">👆 Toca para elegir este color</div>`}
+    </div>`;
+}
+function carGo(id,j,elegir){
+  const c=_car[id]; if(!c) return; c.i=(j+c.ids.length)%c.ids.length;
+  if(elegir && c.mode!=='inicio') return carPick(id);       // tocar un color en Vender/Surtir lo elige
+  const el=document.getElementById(id); if(el) el.innerHTML=carInner(id);
+}
+function carPick(id){ const c=_car[id]; if(c) pickProduct(c.mode, c.ids[c.i]); }
+function carMove(id,d){ const c=_car[id]; if(c) carGo(id,c.i+d); }
+function carTouch(e,id){
+  if(e.type==='touchstart'){ _car[id]._x=e.touches[0].clientX; return; }
+  const dx=e.changedTouches[0].clientX-(_car[id]._x||0);
+  if(Math.abs(dx)>40){ e.preventDefault(); e.stopPropagation(); carMove(id, dx<0?1:-1); }
 }
 
 // =====================================================================
@@ -1045,6 +1127,49 @@ function generatePDF(){
     body: vs.length ? vs.map(v=>[v.fecha,v.productoNombre,v.cliente||'-',v.cantidad,fmt(v.precioVenta),fmt(v.total),fmt(v.utilidad),v.metodoPago]) : [['Sin ventas','-','-','-','-','-','-','-']],
     styles:{fontSize:8}, headStyles:{fillColor:[37,99,235]} });
   doc.save('reporte_crea3d_' + today() + '.pdf');
+}
+
+
+// =====================================================================
+//  RESPALDO / EMPEZAR DE CERO / RESTAURAR
+// =====================================================================
+function descargarRespaldo(){
+  const data = {app:'crea3d-inventario', version:1, fecha:new Date().toISOString(), DATA, FOTOS};
+  const blob = new Blob([JSON.stringify(data)], {type:'application/json'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = 'respaldo_inventario_crea3d_' + today() + '.json'; a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href), 2000);
+  toast('💾 Respaldo descargado');
+}
+async function empezarDeCero(){
+  const n = DATA.products.length, mov = DATA.sales.length + DATA.purchases.length + DATA.consumos.length;
+  if(!confirm('¿Borrar TODO el inventario?\n\nSe borrarán '+n+' productos, sus fotos y '+mov+' movimientos (compras, ventas y bajas).\n\nPrimero se descargará un respaldo.')) return;
+  descargarRespaldo();
+  const txt = prompt('Para confirmar escribe la palabra:  BORRAR');
+  if(txt===null || txt.trim().toUpperCase()!=='BORRAR'){ toast('Cancelado — no se borró nada'); return; }
+  const fotosIds = Object.keys(FOTOS);
+  DATA = normalize(null); FOTOS = {};
+  venta.pid=compra.pid=baja.pid=null; venta.editId=compra.editId=baja.editId=null;
+  saveData();
+  try{
+    const snap = await _fotosCol.get();
+    const ids = new Set(fotosIds); snap.forEach(d=>ids.add(d.id));
+    await Promise.all([...ids].map(id=>_fotosCol.doc(String(id)).delete().catch(()=>{})));
+  }catch(e){ console.error(e); }
+  renderAll(); showView('inicio');
+  toast('🧹 Listo: el inventario está en blanco');
+}
+async function restaurarRespaldo(input){
+  const f = input.files[0]; input.value=''; if(!f) return;
+  try{
+    const d = JSON.parse(await f.text());
+    if(!d || !d.DATA || !Array.isArray(d.DATA.products)) throw new Error('Este archivo no es un respaldo del inventario');
+    if(!confirm('¿Restaurar este respaldo del '+String(d.fecha||'').slice(0,10)+'?\n\n'+d.DATA.products.length+' productos. Lo que hay ahora se reemplaza.')) return;
+    DATA = normalize(d.DATA); FOTOS = d.FOTOS || {};
+    saveData();
+    await Promise.all(Object.entries(FOTOS).map(([id,img])=>_fotosCol.doc(String(id)).set({img, ts:Date.now()}).catch(()=>{})));
+    renderAll(); toast('♻️ Respaldo restaurado');
+  }catch(e){ alert('No se pudo restaurar: '+e.message); }
 }
 
 // =====================================================================
