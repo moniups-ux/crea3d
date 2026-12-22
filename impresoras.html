@@ -1,244 +1,432 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="es" translate="no">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="google" content="notranslate">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Monitor de Impresoras · Crea3D</title>
-<!-- Firebase (se usa solo si pegas tu configuración abajo) -->
+<!-- Firebase PRIMERO antes que todo -->
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <!-- Para leer el tiempo de archivos .3mf -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <style>
   :root{
-    --morado:#6b3fa0; --morado-osc:#4a2a73; --morado-claro:#efe8f8; --fondo:#f6f3fb;
-    --texto:#2b2238; --gris:#7a7088; --borde:#e2d9ef;
-    --verde:#23955a; --azul:#2f6fd6; --amarillo:#d99a0b; --naranja:#e8590c; --gris-est:#8a8494; --rojo:#d33a3a;
+    --bg:#f3f5f9; --card:#fff; --border:#e3e7ee; --text:#1f2933; --muted:#6b7785;
+    --morado:#7c3aed; --morado-cl:#f5f3ff;
+    --verde:#16a34a; --azul:#2563eb; --amarillo:#d97706; --naranja:#ea580c; --rojo:#dc2626; --gris:#6b7280;
   }
   *{box-sizing:border-box}
-  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--fondo);color:var(--texto)}
-  header{background:linear-gradient(135deg,var(--morado),var(--morado-osc));color:#fff;padding:14px 18px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-  header h1{font-size:20px;margin:0;flex:1;min-width:200px}
-  header a{color:#fff;text-decoration:none;font-size:14px;opacity:.9}
-  .chip-sync{font-size:12px;background:rgba(255,255,255,.18);padding:5px 10px;border-radius:20px}
-  .btn-hdr{background:rgba(255,255,255,.18);color:#fff;border:1px solid rgba(255,255,255,.35);border-radius:8px;padding:6px 10px;cursor:pointer;font-size:13px}
-  .resumen{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;padding:14px 18px 4px}
-  .res{background:#fff;border-radius:12px;padding:10px 14px;border-left:5px solid var(--gris);box-shadow:0 1px 3px rgba(0,0,0,.05)}
-  .res b{font-size:26px;display:block}
-  .res span{font-size:13px;color:var(--gris)}
-  .res.disp{border-color:var(--verde)} .res.imp{border-color:var(--azul)} .res.lista{border-color:var(--naranja)} .res.mant{border-color:var(--gris-est)}
-  .proxima{margin:6px 18px 0;font-size:14px;color:var(--morado-osc);background:var(--morado-claro);padding:8px 12px;border-radius:8px}
-  nav{display:flex;gap:6px;padding:12px 18px 0;flex-wrap:wrap}
-  nav button{border:none;background:#fff;color:var(--morado-osc);padding:10px 16px;border-radius:10px 10px 0 0;font-size:15px;cursor:pointer;font-weight:600}
-  nav button.activo{background:var(--morado);color:#fff}
-  main{padding:0 18px 40px}
-  section{display:none;background:#fff;border-radius:0 12px 12px 12px;padding:16px;min-height:300px}
-  section.activo{display:block}
-  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:14px}
-  .card{border:2px solid var(--borde);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px;background:#fff;border-top-width:8px}
-  .card.e-disponible{border-top-color:var(--verde)}
+  body{font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;background:var(--bg);margin:0;color:var(--text);font-size:15px}
+  button{font-family:inherit}
+
+  /* Barra superior */
+  .top{background:#111827;padding:10px 18px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:50;gap:10px}
+  .top-left{display:flex;align-items:center;gap:10px}
+  .empresa{font-size:10px;color:#9ca3af;font-weight:700;text-transform:uppercase;letter-spacing:.12em}
+  .pagename{font-size:20px;font-weight:700;color:#fff}
+  .cloud{font-size:12px;color:#9ca3af;margin-left:8px;font-weight:600}
+  .top-right{display:flex;gap:8px;align-items:center}
+  .pill-btn{background:rgba(255,255,255,.12);color:#fff;border:1.5px solid rgba(255,255,255,.25);border-radius:50px;padding:7px 15px;font-size:13px;font-weight:700;text-decoration:none;white-space:nowrap;cursor:pointer}
+  .pill-btn.on{background:rgba(22,163,74,.45);border-color:rgba(74,222,128,.6)}
+
+  /* Menú */
+  nav{display:flex;gap:8px;padding:12px 18px;background:#1f2937;overflow-x:auto;position:sticky;top:62px;z-index:40}
+  nav button{flex:1;min-width:110px;background:#374151;border:none;color:#e5e7eb;padding:10px 8px;border-radius:12px;cursor:pointer;font-size:14px;font-weight:600;display:flex;flex-direction:column;align-items:center;gap:3px;position:relative}
+  nav button .ic{font-size:24px;line-height:1}
+  nav button.active{background:#fff;color:#111827}
+  nav button[data-view="mant"].active{background:var(--naranja);color:#fff}
+  nav button[data-view="tablero"].active{background:var(--morado);color:#fff}
+  .cnt{position:absolute;top:6px;right:8px;background:#ef4444;color:#fff;border-radius:20px;font-size:11px;font-weight:800;padding:1px 7px;min-width:20px;display:none}
+  nav button.active .cnt{background:#111827}
+
+  main{padding:18px 18px 70px;max-width:1350px;margin:0 auto}
+  .view{display:none}.view.active{display:block}
+  h2{font-size:20px;margin:0 0 4px}
+  .help{color:var(--muted);font-size:14px;margin:0 0 14px}
+  .panel{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:18px;margin-bottom:18px}
+
+  /* Resumen */
+  .resumen{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:14px}
+  .res{background:#fff;border:1px solid var(--border);border-radius:14px;padding:12px 16px;display:flex;align-items:center;gap:12px}
+  .res .dot{width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:24px;flex-shrink:0}
+  .res b{font-size:26px;display:block;line-height:1}
+  .res span{font-size:13px;color:var(--muted)}
+  .proxima{font-size:15px;color:#5b21b6;background:var(--morado-cl);padding:10px 14px;border-radius:12px;margin-bottom:14px;font-weight:600;display:none}
+  details.ayuda{background:#fffbeb;border:1.5px solid #fde68a;border-radius:14px;padding:10px 16px;margin-bottom:16px}
+  details.ayuda summary{cursor:pointer;font-weight:800;color:#92400e;font-size:15px}
+  .pasos{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-top:10px}
+  .paso{background:#fff;border-radius:12px;padding:10px 12px;font-size:14px;line-height:1.4}
+  .paso > b:first-child{display:block;font-size:15px;margin-bottom:2px}
+
+  /* Tarjetas de impresora */
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:14px}
+  .card{background:#fff;border:2px solid var(--border);border-radius:18px;padding:14px;display:flex;flex-direction:column;gap:10px;border-top:8px solid var(--verde)}
   .card.e-imprimiendo{border-top-color:var(--azul)}
   .card.e-pausada{border-top-color:var(--amarillo)}
-  .card.e-lista{border-top-color:var(--naranja);background:#fff7f1}
-  .card.e-mantenimiento{border-top-color:var(--gris-est);background:#f7f6f8}
-  .card.e-error{border-top-color:var(--rojo);background:#fff4f4}
-  .card-top{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
-  .card h3{margin:0;font-size:18px}
-  .card small{color:var(--gris)}
-  .badge{font-size:12px;font-weight:700;padding:4px 10px;border-radius:20px;color:#fff;white-space:nowrap}
-  .b-disponible{background:var(--verde)} .b-imprimiendo{background:var(--azul)} .b-pausada{background:var(--amarillo)}
-  .b-lista{background:var(--naranja)} .b-mantenimiento{background:var(--gris-est)} .b-error{background:var(--rojo)}
-  .b-exitosa{background:var(--verde)} .b-fallida{background:var(--rojo)}
-  .vivo{font-size:11px;color:var(--verde);font-weight:700}
-  .archivo{font-weight:600;word-break:break-word}
-  .meta{font-size:13px;color:var(--gris)}
-  .barra{height:14px;background:#ece7f3;border-radius:8px;overflow:hidden}
-  .relleno{height:100%;background:var(--azul);transition:width .8s}
-  .e-pausada .relleno{background:var(--amarillo)} .e-lista .relleno{background:var(--naranja)} .e-error .relleno{background:var(--rojo)}
-  .tiempos{display:grid;grid-template-columns:repeat(3,1fr);text-align:center;gap:4px}
-  .tiempos b{font-size:17px;display:block}
-  .tiempos span{font-size:11px;color:var(--gris)}
-  .acciones{display:flex;gap:6px;flex-wrap:wrap}
-  .btn{border:none;border-radius:9px;padding:9px 12px;font-size:14px;cursor:pointer;font-weight:600;background:var(--morado-claro);color:var(--morado-osc)}
+  .card.e-lista{border-top-color:var(--naranja);background:#fff7ed}
+  .card.e-error{border-top-color:var(--rojo);background:#fef2f2}
+  .card.e-mantenimiento{border-top-color:var(--gris);background:#f8fafc}
+  .card-top{display:flex;gap:12px;align-items:center}
+  .maq{width:72px;height:72px;flex-shrink:0;border-radius:16px;background:#f1f5f9;display:flex;align-items:center;justify-content:center}
+  .maq svg{width:62px;height:62px}
+  .maq img{width:100%;height:100%;object-fit:cover;border-radius:inherit}
+  .maq.foto{width:86px;height:86px;background:#fff;border:2px solid var(--border);overflow:hidden}
+  .mhead .maq.foto{width:70px;height:70px}
+  .lista-imp .item .maq.foto{width:64px;height:64px}
+  .foto-box{border:2.5px dashed #cbd5e1;border-radius:14px;min-height:110px;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;background:#f8fafc;text-align:center;color:var(--muted);font-size:14px;gap:4px;padding:10px}
+  .foto-box img{max-height:180px;max-width:100%;border-radius:10px}
+  .mant-panel{background:#fff;border:2.5px solid #fdba74;border-radius:18px;padding:14px 16px;margin-bottom:16px}
+  .mant-panel.roja{border-color:#fca5a5;background:#fffafa}
+  .mant-panel h2{font-size:18px;margin:0 0 4px}
+  .mant-panel.aldia{border-color:#86efac;background:#f0fdf4;display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 16px}
+  .mrow{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--border);flex-wrap:wrap}
+  .mrow .maq{width:52px;height:52px}.mrow .maq svg{width:44px;height:44px}.mrow .maq.foto{width:52px;height:52px}
+  .mrow .mtxt{flex:1;min-width:180px}
+  .mrow .mtxt b{font-size:15px}
+  .mrow .mtxt div{font-size:13px;color:var(--muted)}
+  .mrow .nivel{font-size:12px;font-weight:800;padding:4px 10px;border-radius:20px;white-space:nowrap}
+  .nivel.toca{background:#fee2e2;color:#b91c1c}.nivel.pronto{background:#ffedd5;color:#c2410c}
+  .e-imprimiendo .maq{background:#dbeafe}.e-lista .maq{background:#ffedd5}.e-error .maq{background:#fee2e2}.e-disponible .maq{background:#dcfce7}.e-pausada .maq{background:#fef3c7}
+  .card h3{margin:0;font-size:19px;line-height:1.15}
+  .card .sub{font-size:13px;color:var(--muted);margin-top:2px}
+  .vivo{color:var(--verde);font-weight:800;font-size:12px}
+  .estado{display:inline-block;margin-top:6px;font-size:13px;font-weight:800;padding:4px 11px;border-radius:20px;color:#fff;background:var(--verde)}
+  .estado.b-imprimiendo{background:var(--azul)}.estado.b-pausada{background:var(--amarillo)}.estado.b-lista{background:var(--naranja)}
+  .estado.b-error{background:var(--rojo)}.estado.b-mantenimiento{background:var(--gris)}
+  .archivo{font-weight:700;font-size:15px;word-break:break-word}
+  .meta{font-size:13px;color:var(--muted)}
+  .barra{height:16px;background:#e5e7eb;border-radius:10px;overflow:hidden}
+  .relleno{height:100%;background:var(--azul);transition:width .8s;border-radius:10px}
+  .e-pausada .relleno{background:var(--amarillo)}.e-lista .relleno{background:var(--naranja)}.e-error .relleno{background:var(--rojo)}
+  .tiempos{display:grid;grid-template-columns:repeat(3,1fr);text-align:center;gap:4px;background:#f9fafb;border-radius:12px;padding:8px}
+  .tiempos b{font-size:18px;display:block}
+  .tiempos span{font-size:11px;color:var(--muted);font-weight:600}
+  .aviso{font-weight:800;font-size:15px;color:var(--naranja)}
+  .e-error .aviso{color:var(--rojo)}
+  .chip-color{display:inline-block;width:12px;height:12px;border-radius:50%;border:1px solid #0003;vertical-align:-1px}
+  .mant-alerta{background:#fff7ed;border:1.5px solid #fdba74;color:#9a3412;border-radius:10px;padding:7px 10px;font-size:13px;font-weight:700;cursor:pointer}
+  .mant-alerta.roja{background:#fef2f2;border-color:#fca5a5;color:#b91c1c}
+
+  /* Botones */
+  .btn{border:none;border-radius:12px;padding:11px 16px;font-size:15px;font-weight:700;cursor:pointer;background:#f3f4f6;color:#374151}
   .btn:hover{filter:brightness(.96)}
-  .btn.prim{background:var(--morado);color:#fff}
-  .btn.verde{background:var(--verde);color:#fff}
-  .btn.rojo{background:#fbe5e5;color:var(--rojo)}
-  .btn.grande{flex:1;padding:13px;font-size:16px}
-  .aviso-lista{font-weight:700;color:var(--naranja);font-size:15px}
-  .e-error .aviso-lista{color:var(--rojo)}
-  .chip-color{display:inline-block;width:11px;height:11px;border-radius:50%;border:1px solid #0003;vertical-align:-1px}
-  .vacio{text-align:center;color:var(--gris);padding:40px 10px}
-  table{width:100%;border-collapse:collapse;font-size:14px}
-  th,td{padding:8px 6px;border-bottom:1px solid var(--borde);text-align:left;vertical-align:top}
-  th{background:var(--morado-claro);color:var(--morado-osc);font-size:13px}
-  .tabla-wrap{overflow-x:auto}
-  .filtros{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;align-items:end}
-  .filtros label{font-size:12px;color:var(--gris);display:flex;flex-direction:column;gap:3px}
-  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
-  .stat{background:var(--morado-claro);border-radius:10px;padding:10px 12px}
-  .stat b{font-size:22px;display:block;color:var(--morado-osc)}
-  .stat span{font-size:12px;color:var(--gris)}
-  .horas-fila{display:flex;align-items:center;gap:8px;margin:5px 0;font-size:13px}
-  .horas-fila .n{width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .horas-fila .b{flex:1;background:#ece7f3;border-radius:6px;height:12px;overflow:hidden}
+  .btn.prim{background:var(--morado);color:#fff}.btn.verde{background:var(--verde);color:#fff}.btn.azul{background:var(--azul);color:#fff}
+  .btn.naranja{background:var(--naranja);color:#fff}.btn.rojo{background:#fef2f2;color:var(--rojo)}.btn.gris{background:#e5e7eb;color:#374151}
+  .btn.grande{flex:1;padding:15px;font-size:17px}
+  .acciones{display:flex;gap:8px;flex-wrap:wrap}
+  .acciones .btn{flex:1}
+  .linkbtn{background:none;border:none;color:var(--morado);cursor:pointer;font-size:13px;font-weight:600;padding:4px 6px}
+  .vacio{text-align:center;color:var(--muted);padding:34px 10px;grid-column:1/-1}
+
+  /* Mantenimiento */
+  .mgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:14px}
+  .mcard{background:#fff;border:2px solid var(--border);border-radius:18px;padding:14px}
+  .mcard.toca{border-color:#fca5a5}.mcard.pronto{border-color:#fdba74}
+  .mhead{display:flex;gap:12px;align-items:center;margin-bottom:10px}
+  .mhead .maq{width:60px;height:60px}.mhead .maq svg{width:52px;height:52px}
+  .horas{font-size:13px;color:var(--muted)}
+  .horas b{color:var(--text);font-size:15px}
+  .tarea{display:grid;grid-template-columns:34px 1fr auto;gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--border)}
+  .tarea .tic{font-size:24px;text-align:center}
+  .tarea .tn{font-weight:700;font-size:14px}
+  .tarea .tbar{height:8px;background:#e5e7eb;border-radius:6px;overflow:hidden;margin:5px 0 3px}
+  .tarea .tbar div{height:100%;background:var(--verde)}
+  .tarea.pronto .tbar div{background:var(--naranja)}.tarea.toca .tbar div{background:var(--rojo)}
+  .tarea .tt{font-size:12px;color:var(--muted)}
+  .tarea.toca .tt{color:var(--rojo);font-weight:700}.tarea.pronto .tt{color:var(--naranja);font-weight:700}
+  .tarea .btn{padding:9px 11px;font-size:13px}
+  .tarea.toca .btn{background:var(--rojo);color:#fff}
+  .tarea.pronto .btn{background:var(--naranja);color:#fff}
+
+  /* Historial */
+  .filtros{display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-bottom:14px}
+  .filtros label{font-size:13px;color:#374151;font-weight:600;display:flex;flex-direction:column;gap:4px}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:14px}
+  .stat{background:#fff;border:1px solid var(--border);border-radius:14px;padding:14px}
+  .stat b{font-size:24px;display:block}
+  .stat span{font-size:13px;color:var(--muted)}
+  .horas-fila{display:flex;align-items:center;gap:10px;margin:6px 0;font-size:14px}
+  .horas-fila .n{width:140px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .horas-fila .b{flex:1;background:#e5e7eb;border-radius:7px;height:14px;overflow:hidden}
   .horas-fila .b div{height:100%;background:var(--morado)}
-  input,select,textarea{font:inherit;padding:9px 10px;border:1.5px solid var(--borde);border-radius:8px;background:#fff;width:100%}
-  dialog{border:none;border-radius:14px;padding:0;width:min(480px,94vw);box-shadow:0 10px 40px rgba(0,0,0,.25)}
-  dialog::backdrop{background:rgba(40,20,60,.45)}
-  .dlg-h{background:var(--morado);color:#fff;padding:12px 16px;font-weight:700;font-size:16px}
-  .dlg-b{padding:16px;display:flex;flex-direction:column;gap:10px;max-height:72vh;overflow:auto}
-  .dlg-b label{font-size:13px;color:var(--gris);display:flex;flex-direction:column;gap:4px}
-  .fila{display:flex;gap:8px}
-  .fila > *{flex:1}
-  .dlg-f{display:flex;gap:8px;justify-content:flex-end;padding:12px 16px;border-top:1px solid var(--borde)}
-  .zona-archivo{border:2px dashed var(--morado);border-radius:10px;padding:14px;text-align:center;color:var(--morado-osc);cursor:pointer;background:var(--morado-claro);font-size:14px}
-  .zona-archivo.sobre{background:#e3d5f5}
-  .nota{font-size:12px;color:var(--gris)}
-  .ok{color:var(--verde);font-size:13px;font-weight:600}
-  .lista-imp .item{display:flex;justify-content:space-between;align-items:center;gap:8px;border-bottom:1px solid var(--borde);padding:10px 0;flex-wrap:wrap}
-  @media (max-width:520px){ header h1{font-size:17px} .res b{font-size:22px} }
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{padding:9px 10px;border-bottom:1px solid var(--border);text-align:left;vertical-align:top}
+  th{background:#f9fafb;color:var(--muted);font-weight:600;font-size:12px;text-transform:uppercase}
+  .tabla-wrap{overflow-x:auto}
+  .pill{display:inline-block;padding:3px 10px;border-radius:20px;font-size:12px;font-weight:700}
+  .pill.ok{background:#dcfce7;color:#15803d}.pill.mal{background:#fee2e2;color:#b91c1c}
+
+  /* Mis impresoras */
+  .lista-imp .item{display:flex;align-items:center;gap:14px;border-bottom:1px solid var(--border);padding:12px 0;flex-wrap:wrap}
+  .lista-imp .item .maq{width:56px;height:56px}.lista-imp .item .maq svg{width:48px;height:48px}
+
+  /* Ventanas */
+  input,select,textarea{font:inherit;padding:11px 12px;border:1.5px solid var(--border);border-radius:10px;background:#fff;width:100%;font-size:15px}
+  input:focus,select:focus,textarea:focus{outline:none;border-color:var(--morado)}
+  .modal-bg{position:fixed;inset:0;background:rgba(17,24,39,.55);display:none;align-items:flex-start;justify-content:center;z-index:100;padding:20px;overflow-y:auto}
+  .modal-bg.open{display:flex}
+  .modal{background:#fff;border-radius:18px;max-width:560px;width:100%;padding:22px;margin:auto}
+  .modal-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;gap:10px}
+  .modal-head h2{margin:0}
+  .x{background:#f3f4f6;border:none;width:40px;height:40px;border-radius:50%;font-size:20px;cursor:pointer;flex-shrink:0}
+  .stack{display:flex;flex-direction:column;gap:12px}
+  label.f{display:flex;flex-direction:column;font-size:14px;color:#374151;font-weight:600;gap:5px}
+  label.f small{font-weight:400;color:var(--muted)}
+  .fila{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px}
+  .m-actions{display:flex;gap:10px;margin-top:18px;flex-wrap:wrap}
+  .m-actions .btn{flex:1}
+  .zona-archivo{border:2.5px dashed var(--morado);border-radius:14px;padding:16px;text-align:center;color:#5b21b6;cursor:pointer;background:var(--morado-cl);font-size:15px;font-weight:700}
+  .zona-archivo.sobre{background:#e9ddfb}
+  .ok-msg{color:var(--verde);font-size:14px;font-weight:700}
+  .iconos{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px}
+  .icono-opt{border:2.5px solid var(--border);border-radius:14px;background:#fff;padding:8px 4px;cursor:pointer;text-align:center;font-size:12px;font-weight:700;color:#374151}
+  .icono-opt svg{width:50px;height:50px;display:block;margin:0 auto 4px}
+  .icono-opt.on{border-color:var(--morado);background:var(--morado-cl)}
+  .seg{display:flex;gap:6px;flex-wrap:wrap}
+  .seg button{flex:1;min-width:110px;padding:11px 6px;border-radius:10px;border:1.5px solid var(--border);background:#fff;font-size:14px;font-weight:600;cursor:pointer}
+  .seg button.on{background:#111827;color:#fff;border-color:#111827}
+  .tarea-edit{display:grid;grid-template-columns:46px 1fr 80px 80px 36px;gap:6px;align-items:center;margin-bottom:6px}
+  .tarea-edit input{padding:8px;font-size:14px}
+  .tarea-edit .del{background:#fef2f2;color:var(--rojo);border:none;border-radius:8px;height:36px;cursor:pointer}
+  #toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#111827;color:#fff;padding:14px 22px;border-radius:12px;font-size:15px;font-weight:600;opacity:0;transition:opacity .3s;pointer-events:none;z-index:400;max-width:90vw;text-align:center}
+  #toast.show{opacity:1}
+
+  @media (max-width:700px){
+    .top{position:static;flex-wrap:wrap} nav{position:static}
+    .pagename{font-size:17px}
+    main{padding:14px 12px 60px}
+    .grid,.mgrid{grid-template-columns:1fr}
+    .tarea-edit{grid-template-columns:40px 1fr 64px 64px 32px}
+  }
 </style>
 </head>
 <body>
 
-<header>
-  <a href="index.html">← Inicio</a>
-  <h1>🖨️ Monitor de Impresoras</h1>
-  <span class="chip-sync" id="chipSync">…</span>
-  <button class="btn-hdr" id="btnAvisos">🔔 Activar avisos</button>
-</header>
-
-<div class="resumen">
-  <div class="res disp"><b id="cDisp">0</b><span>Disponibles</span></div>
-  <div class="res imp"><b id="cImp">0</b><span>Imprimiendo</span></div>
-  <div class="res lista"><b id="cLista">0</b><span>Listas para retirar</span></div>
-  <div class="res mant"><b id="cMant">0</b><span>Mantenimiento</span></div>
+<div class="top">
+  <div class="top-left">
+    <span style="font-size:28px">📡</span>
+    <div>
+      <div class="empresa">Crea3D Cancún</div>
+      <div class="pagename">Monitor de Impresoras <span class="cloud" id="chipSync">…</span></div>
+    </div>
+  </div>
+  <div class="top-right">
+    <button class="pill-btn" id="btnAvisos">🔔 Activar avisos</button>
+    <a href="index.html" class="pill-btn">⬅ Volver al Menú</a>
+  </div>
 </div>
-<div class="proxima" id="proxima" style="display:none"></div>
 
 <nav>
-  <button class="activo" data-tab="tablero">Tablero</button>
-  <button data-tab="historial">Historial</button>
-  <button data-tab="maquinas">Mis impresoras</button>
+  <button data-view="tablero" class="active"><span class="ic">🖨️</span>Impresoras<span class="cnt" id="cnt-listas"></span></button>
+  <button data-view="mant"><span class="ic">🔧</span>Mantenimiento<span class="cnt" id="cnt-mant"></span></button>
+  <button data-view="historial"><span class="ic">📜</span>Historial</button>
+  <button data-view="maquinas"><span class="ic">⚙️</span>Mis impresoras</button>
 </nav>
 
 <main>
-  <section id="tablero" class="activo"><div class="grid" id="gridImpresoras"></div></section>
+  <!-- ===================== TABLERO ===================== -->
+  <section id="tablero" class="view active">
+    <div class="resumen">
+      <div class="res"><div class="dot" style="background:#dcfce7">🟢</div><div><b id="cDisp">0</b><span>Libres</span></div></div>
+      <div class="res"><div class="dot" style="background:#dbeafe">🖨️</div><div><b id="cImp">0</b><span>Imprimiendo</span></div></div>
+      <div class="res"><div class="dot" style="background:#ffedd5">📦</div><div><b id="cLista">0</b><span>Retirar pieza</span></div></div>
+      <div class="res"><div class="dot" style="background:#f1f5f9">🔧</div><div><b id="cMant">0</b><span>En mantenimiento</span></div></div>
+    </div>
+    <div class="proxima" id="proxima"></div>
+    <details class="ayuda" id="ayuda">
+      <summary>❓ ¿Cómo se usa? (para practicantes)</summary>
+      <div class="pasos">
+        <div class="paso"><b>1. Busca una 🟢 Libre</b>Las tarjetas verdes son impresoras que puedes usar.</div>
+        <div class="paso"><b>2. Toca ▶ Iniciar impresión</b>Sube el archivo o escribe el nombre y el tiempo. Las que dicen <span class="vivo">● En vivo</span> se registran solas.</div>
+        <div class="paso"><b>3. Cuando salga 📦 naranja</b>Ya terminó: saca la pieza y toca <b>✔ Pieza retirada</b>. Si salió mal toca <b>✖ Salió mal</b>.</div>
+        <div class="paso"><b>4. Revisa el cuadro 🔧 Mantenimiento</b>Si algo dice 🔴 ¡Ya toca!, hazlo (o avísale a la encargada) y toca <b>✔ Ya lo hice</b>.</div>
+      </div>
+    </details>
+    <div id="mantPanel"></div>
+    <div class="grid" id="gridImpresoras"></div>
+  </section>
 
-  <section id="historial">
+  <!-- ===================== MANTENIMIENTO ===================== -->
+  <section id="mant" class="view">
+    <h2>🔧 Mantenimiento de las impresoras</h2>
+    <p class="help">El sistema cuenta las horas que imprime cada máquina y avisa cuándo toca cada tarea. 🟢 al día · 🟠 pronto · 🔴 ¡ya toca! Cuando termines una tarea toca <b>✔ Ya lo hice</b>.</p>
+    <div class="mgrid" id="gridMant"></div>
+    <div class="panel" style="margin-top:18px">
+      <h2>📒 Últimos mantenimientos</h2>
+      <div class="tabla-wrap"><table>
+        <thead><tr><th>Fecha</th><th>Impresora</th><th>Tarea</th><th>Horas de la máquina</th><th>¿Quién?</th><th>Nota</th><th></th></tr></thead>
+        <tbody id="tablaMant"></tbody>
+      </table></div>
+    </div>
+  </section>
+
+  <!-- ===================== HISTORIAL ===================== -->
+  <section id="historial" class="view">
+    <h2>📜 Historial de impresiones</h2>
+    <p class="help">Todo lo que se ha impreso, cuánto tardó y si salió bien.</p>
     <div class="filtros">
       <label>Mes<input type="month" id="fMes"></label>
       <label>Impresora<select id="fImp"><option value="">Todas</option></select></label>
-      <label>Resultado<select id="fRes"><option value="">Todos</option><option value="exitosa">Exitosas</option><option value="fallida">Fallidas</option></select></label>
-      <button class="btn" id="btnCSV">⬇ Descargar Excel (CSV)</button>
+      <label>Resultado<select id="fRes"><option value="">Todos</option><option value="exitosa">Salieron bien</option><option value="fallida">Fallaron</option></select></label>
+      <button class="btn gris" id="btnCSV">📊 Descargar para Excel</button>
     </div>
     <div class="stats" id="stats"></div>
-    <div id="horasPorMaquina" style="margin-bottom:16px"></div>
-    <div class="tabla-wrap"><table>
+    <div class="panel" id="horasPorMaquina"></div>
+    <div class="panel"><div class="tabla-wrap"><table>
       <thead><tr><th>Fecha</th><th>Impresora</th><th>Archivo</th><th>Pedido</th><th>Material</th><th>Duración</th><th>Resultado</th><th></th></tr></thead>
       <tbody id="tablaHist"></tbody>
-    </table></div>
+    </table></div></div>
   </section>
 
-  <section id="maquinas">
-    <button class="btn prim" id="btnNuevaImp">➕ Agregar impresora</button>
-    <div class="lista-imp" id="listaImp" style="margin-top:10px"></div>
+  <!-- ===================== MIS IMPRESORAS ===================== -->
+  <section id="maquinas" class="view">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px">
+      <div><h2>⚙️ Mis impresoras</h2><p class="help" style="margin:0">Agrega, edita o cambia el dibujo de cada máquina.</p></div>
+      <button class="btn prim" onclick="abrirImpresora()">➕ Agregar impresora</button>
+    </div>
+    <div class="panel lista-imp" id="listaImp"></div>
   </section>
 </main>
 
-<!-- ===== Diálogo: impresora ===== -->
-<dialog id="dlgImp"><form method="dialog" id="formImp">
-  <div class="dlg-h" id="dlgImpTit">Agregar impresora</div>
-  <div class="dlg-b">
-    <label>Nombre (cómo la llaman en el taller) *<input id="iNombre" required placeholder="Ej. Ender 3 #1, La Bambu, Resina chica"></label>
-    <div class="fila">
-      <label>Marca<select id="iMarca">
-        <option>Bambu Lab</option><option>Creality</option><option>Prusa</option><option>Anycubic</option><option>Elegoo</option>
-        <option>Artillery</option><option>Flashforge</option><option>Sovol</option><option>Qidi</option><option>Voron / Klipper</option><option>Otra</option>
-      </select></label>
-      <label>Modelo<input id="iModelo" placeholder="Ej. P1S, Ender 3 V3"></label>
+<!-- ===== Ventana: impresora ===== -->
+<div class="modal-bg" id="dlgImp" onclick="if(event.target===this)cerrar('dlgImp')">
+  <div class="modal">
+    <div class="modal-head"><h2 id="dlgImpTit">➕ Agregar impresora</h2><button class="x" onclick="cerrar('dlgImp')">✕</button></div>
+    <div class="stack">
+      <label class="f">🏷️ Nombre (como la llaman en el taller)<input id="iNombre" placeholder="Ej. JACOBO, HULK, RESINA"></label>
+      <div class="fila">
+        <label class="f">Marca<select id="iMarca">
+          <option>Bambu Lab</option><option>Creality</option><option>Prusa</option><option>Anycubic</option><option>Elegoo</option>
+          <option>Artillery</option><option>Flashforge</option><option>Sovol</option><option>Qidi</option><option>Voron / Klipper</option><option>Otra</option>
+        </select></label>
+        <label class="f">Modelo<input id="iModelo" placeholder="Ej. A1, K1 Max"></label>
+      </div>
+      <div class="f" style="font-size:14px;font-weight:600;color:#374151">Tipo
+        <div class="seg" id="iTipo" style="margin-top:5px">
+          <button type="button" data-v="FDM (filamento)">🧵 Filamento</button>
+          <button type="button" data-v="Resina">🧪 Resina</button>
+        </div>
+      </div>
+      <div class="f" style="font-size:14px;font-weight:600;color:#374151">📷 Foto de la máquina <small style="font-weight:400;color:var(--muted)">(para reconocerla fácil)</small>
+        <div class="foto-box" id="iFotoBox" style="margin-top:5px" onclick="$('iFotoInput').click()"></div>
+        <input type="file" id="iFotoInput" accept="image/*" style="display:none" onchange="onFotoImp(this)">
+        <button type="button" class="linkbtn" id="iFotoQuitar" style="display:none;color:var(--rojo);align-self:flex-start" onclick="quitarFotoImp()">🗑 Quitar foto</button>
+      </div>
+      <div class="f" style="font-size:14px;font-weight:600;color:#374151">🖼️ Dibujo <small style="font-weight:400;color:var(--muted)">(se usa si no hay foto)</small>
+        <div class="iconos" id="iIcono" style="margin-top:5px"></div>
+      </div>
+      <div class="fila">
+        <label class="f">Conexión<select id="iConex">
+          <option value="manual">Manual</option>
+          <option value="bambu">Automática · Bambu Lab</option>
+          <option value="creality">Automática · Creality</option>
+          <option value="flashforge">Automática · Flashforge</option>
+          <option value="elegoo">Automática · Elegoo</option>
+        </select></label>
+        <label class="f">⏱️ Horas que ya tenía <small>(opcional)</small><input id="iHorasPrev" type="number" min="0" step="1" placeholder="0" inputmode="numeric"></label>
+      </div>
+      <p class="meta" style="margin:0">Las "Horas que ya tenía" son las horas de uso antes de usar este sistema (algunas impresoras las muestran en su pantalla). Sirven para calcular el mantenimiento.</p>
+      <label class="f">📝 Notas<input id="iNotas" placeholder="Boquilla 0.4, cama PEI, etc."></label>
     </div>
-    <div class="fila">
-      <label>Tipo<select id="iTipo"><option>FDM (filamento)</option><option>Resina</option></select></label>
-      <label>Conexión<select id="iConex">
-        <option value="manual">Manual (cualquier impresora)</option>
-        <option value="bambu">Automática · Bambu Lab</option>
-        <option value="creality">Automática · Creality K1 / Ender-3 V3</option>
-        <option value="flashforge">Automática · Flashforge</option>
-        <option value="elegoo">Automática · Elegoo resina</option>
-      </select></label>
-    </div>
-    <label id="lblIP" style="display:none">Dirección IP en tu red<input id="iIP" placeholder="Ej. 192.168.1.50"></label>
-    <p class="nota" id="notaConex" style="display:none;margin:0">Para la lectura automática, el puente del taller debe tener esta impresora en config_puente.json con <b>el mismo nombre</b>. Si el puente no está encendido, funciona en modo manual.</p>
-    <label>Notas<textarea id="iNotas" rows="2" placeholder="Boquilla 0.4, cama PEI, etc."></textarea></label>
+    <div class="m-actions"><button class="btn gris" onclick="cerrar('dlgImp')">Cancelar</button><button class="btn prim" onclick="guardarImpresora()">💾 Guardar</button></div>
   </div>
-  <div class="dlg-f"><button class="btn" value="cancel" formnovalidate>Cancelar</button><button class="btn prim" value="ok">Guardar</button></div>
-</form></dialog>
+</div>
 
-<!-- ===== Diálogo: iniciar impresión ===== -->
-<dialog id="dlgIni"><form method="dialog" id="formIni">
-  <div class="dlg-h" id="dlgIniTit">Iniciar impresión</div>
-  <div class="dlg-b">
-    <div class="zona-archivo" id="zonaArchivo">📂 Toca aquí o arrastra el archivo (.gcode o .3mf)<br><span class="nota">Leo el nombre y el tiempo estimado automáticamente</span>
-      <input type="file" id="archivoInput" accept=".gcode,.gco,.g,.3mf,.bgcode" style="display:none">
+<!-- ===== Ventana: iniciar impresión ===== -->
+<div class="modal-bg" id="dlgIni" onclick="if(event.target===this)cerrar('dlgIni')">
+  <div class="modal">
+    <div class="modal-head"><h2 id="dlgIniTit">▶ Iniciar impresión</h2><button class="x" onclick="cerrar('dlgIni')">✕</button></div>
+    <div class="stack">
+      <div class="zona-archivo" id="zonaArchivo">📂 Toca aquí o arrastra el archivo (.gcode o .3mf)<br><span style="font-weight:400;font-size:13px">Leo el nombre y el tiempo solito</span>
+        <input type="file" id="archivoInput" accept=".gcode,.gco,.g,.3mf,.bgcode" style="display:none">
+      </div>
+      <div id="lecturaOK" class="ok-msg" style="display:none"></div>
+      <label class="f">📄 Archivo o pieza<input id="jArchivo" placeholder="Ej. llavero_logo_x10"></label>
+      <div class="fila">
+        <label class="f">⏱️ Horas<input type="number" id="jHoras" min="0" value="0" inputmode="numeric"></label>
+        <label class="f">Minutos<input type="number" id="jMin" min="0" max="59" value="0" inputmode="numeric"></label>
+      </div>
+      <label class="f">¿Ya había empezado? <small>Minutos que lleva imprimiendo</small><input type="number" id="jYa" min="0" value="0" inputmode="numeric"></label>
+      <label class="f">📦 Pedido o cliente <small>(opcional)</small><input id="jPedido" placeholder="Ej. Pedido 125 · Hotel Riu"></label>
+      <div class="fila">
+        <label class="f">Material<select id="jMaterial"><option>PLA</option><option>PETG</option><option>ABS</option><option>ASA</option><option>TPU</option><option>Resina</option><option>Otro</option></select></label>
+        <label class="f">Color<input id="jColor" placeholder="Ej. Blanco"></label>
+        <label class="f">Gramos<input type="number" id="jGramos" min="0" step="0.1" inputmode="decimal"></label>
+      </div>
     </div>
-    <div id="lecturaOK" class="ok" style="display:none"></div>
-    <label>Archivo / pieza *<input id="jArchivo" required placeholder="Ej. llavero_logo_x10"></label>
-    <div class="fila">
-      <label>Horas *<input type="number" id="jHoras" min="0" value="0" inputmode="numeric"></label>
-      <label>Minutos *<input type="number" id="jMin" min="0" max="59" value="0" inputmode="numeric"></label>
-    </div>
-    <label>¿Ya empezó antes? Minutos que lleva imprimiendo<input type="number" id="jYa" min="0" value="0" inputmode="numeric"></label>
-    <label>Pedido / cliente (opcional)<input id="jPedido" placeholder="Ej. Pedido 125 · Hotel Riu"></label>
-    <div class="fila">
-      <label>Material<select id="jMaterial"><option>PLA</option><option>PETG</option><option>ABS</option><option>ASA</option><option>TPU</option><option>Resina</option><option>Otro</option></select></label>
-      <label>Color<input id="jColor" placeholder="Ej. Blanco"></label>
-      <label>Gramos<input type="number" id="jGramos" min="0" step="0.1" inputmode="decimal"></label>
-    </div>
+    <div class="m-actions"><button class="btn gris" onclick="cerrar('dlgIni')">Cancelar</button><button class="btn prim" onclick="confirmarInicio()">▶ Iniciar</button></div>
   </div>
-  <div class="dlg-f"><button class="btn" value="cancel" formnovalidate>Cancelar</button><button class="btn prim" value="ok">▶ Iniciar</button></div>
-</form></dialog>
+</div>
 
-<!-- ===== Diálogo: ajustar tiempo ===== -->
-<dialog id="dlgAjuste"><form method="dialog">
-  <div class="dlg-h">Ajustar tiempo restante</div>
-  <div class="dlg-b">
-    <p class="nota" style="margin:0">Escribe lo que dice la pantalla de la impresora que falta.</p>
+<!-- ===== Ventana: ajustar tiempo ===== -->
+<div class="modal-bg" id="dlgAjuste" onclick="if(event.target===this)cerrar('dlgAjuste')">
+  <div class="modal" style="max-width:420px">
+    <div class="modal-head"><h2>⏱️ Ajustar tiempo</h2><button class="x" onclick="cerrar('dlgAjuste')">✕</button></div>
+    <p class="help">Escribe cuánto tiempo dice la pantalla de la impresora que falta.</p>
     <div class="fila">
-      <label>Horas<input type="number" id="aHoras" min="0" value="0" inputmode="numeric"></label>
-      <label>Minutos<input type="number" id="aMin" min="0" max="59" value="0" inputmode="numeric"></label>
+      <label class="f">Horas<input type="number" id="aHoras" min="0" value="0" inputmode="numeric"></label>
+      <label class="f">Minutos<input type="number" id="aMin" min="0" max="59" value="0" inputmode="numeric"></label>
     </div>
+    <div class="m-actions"><button class="btn gris" onclick="cerrar('dlgAjuste')">Cancelar</button><button class="btn prim" onclick="confirmarAjuste()">💾 Guardar</button></div>
   </div>
-  <div class="dlg-f"><button class="btn" value="cancel" formnovalidate>Cancelar</button><button class="btn prim" value="ok">Guardar</button></div>
-</form></dialog>
+</div>
 
-<!-- ===== Diálogo: falla ===== -->
-<dialog id="dlgFalla"><form method="dialog">
-  <div class="dlg-h">Registrar impresión fallida</div>
-  <div class="dlg-b">
-    <label>¿Qué pasó?<select id="fMotivo">
-      <option>Se despegó de la cama</option><option>Atasco / boquilla tapada</option><option>Se acabó el filamento</option>
-      <option>Corte de luz</option><option>Capas desplazadas</option><option>Hilos / mala calidad</option><option>La cancelé yo</option><option>Otro</option>
-    </select></label>
-    <label>Nota (opcional)<input id="fNota"></label>
+<!-- ===== Ventana: falla ===== -->
+<div class="modal-bg" id="dlgFalla" onclick="if(event.target===this)cerrar('dlgFalla')">
+  <div class="modal" style="max-width:460px">
+    <div class="modal-head"><h2>✖ ¿Qué pasó?</h2><button class="x" onclick="cerrar('dlgFalla')">✕</button></div>
+    <div class="seg" id="fMotivo" style="flex-direction:column">
+      <button type="button" class="on">🫠 Se despegó de la cama</button><button type="button">🚫 Atasco / boquilla tapada</button>
+      <button type="button">🧵 Se acabó el filamento</button><button type="button">⚡ Corte de luz</button>
+      <button type="button">↔️ Capas desplazadas</button><button type="button">🕸️ Hilos / mala calidad</button>
+      <button type="button">✋ La cancelé yo</button><button type="button">❓ Otro</button>
+    </div>
+    <label class="f" style="margin-top:12px">Nota <small>(opcional)</small><input id="fNota"></label>
+    <div class="m-actions"><button class="btn gris" onclick="cerrar('dlgFalla')">Cancelar</button><button class="btn rojo" style="background:var(--rojo);color:#fff" onclick="confirmarFalla()">Registrar falla</button></div>
   </div>
-  <div class="dlg-f"><button class="btn" value="cancel" formnovalidate>Cancelar</button><button class="btn rojo" value="ok">Registrar falla</button></div>
-</form></dialog>
+</div>
 
-<!-- ===== Diálogo: mantenimiento ===== -->
-<dialog id="dlgMant"><form method="dialog">
-  <div class="dlg-h">Poner en mantenimiento</div>
-  <div class="dlg-b"><label>Motivo<input id="mMotivo" placeholder="Ej. Cambio de boquilla, nivelación"></label></div>
-  <div class="dlg-f"><button class="btn" value="cancel" formnovalidate>Cancelar</button><button class="btn prim" value="ok">Guardar</button></div>
-</form></dialog>
+<!-- ===== Ventana: poner en mantenimiento ===== -->
+<div class="modal-bg" id="dlgMant" onclick="if(event.target===this)cerrar('dlgMant')">
+  <div class="modal" style="max-width:440px">
+    <div class="modal-head"><h2>🔧 Poner en mantenimiento</h2><button class="x" onclick="cerrar('dlgMant')">✕</button></div>
+    <p class="help">Mientras esté en mantenimiento nadie la podrá usar.</p>
+    <label class="f">¿Por qué?<input id="mMotivo" placeholder="Ej. Cambio de boquilla, nivelación"></label>
+    <div class="m-actions"><button class="btn gris" onclick="cerrar('dlgMant')">Cancelar</button><button class="btn naranja" onclick="confirmarMant()">🔧 Poner en mantenimiento</button></div>
+  </div>
+</div>
+
+<!-- ===== Ventana: ya lo hice ===== -->
+<div class="modal-bg" id="dlgHecho" onclick="if(event.target===this)cerrar('dlgHecho')">
+  <div class="modal" style="max-width:440px">
+    <div class="modal-head"><h2 id="hechoTit">✔ Mantenimiento hecho</h2><button class="x" onclick="cerrar('dlgHecho')">✕</button></div>
+    <div class="stack">
+      <label class="f">👤 ¿Quién lo hizo?<input id="hQuien" placeholder="Tu nombre"></label>
+      <label class="f">📝 Nota <small>(opcional)</small><input id="hNota" placeholder="Ej. Se cambió la boquilla por una 0.4"></label>
+    </div>
+    <div class="m-actions"><button class="btn gris" onclick="cerrar('dlgHecho')">Cancelar</button><button class="btn verde" onclick="confirmarHecho()">✔ Guardar</button></div>
+  </div>
+</div>
+
+<!-- ===== Ventana: editar tareas ===== -->
+<div class="modal-bg" id="dlgTareas" onclick="if(event.target===this)cerrar('dlgTareas')">
+  <div class="modal" style="max-width:620px">
+    <div class="modal-head"><h2 id="tareasTit">⚙️ Tareas de mantenimiento</h2><button class="x" onclick="cerrar('dlgTareas')">✕</button></div>
+    <p class="help">Cada tarea toca cuando se cumplen las <b>horas de impresión</b> o los <b>días</b>, lo que pase primero. Deja vacío lo que no uses.</p>
+    <div class="tarea-edit" style="font-size:12px;color:var(--muted);font-weight:700"><span>Ícono</span><span>Tarea</span><span>Cada (horas)</span><span>Cada (días)</span><span></span></div>
+    <div id="listaTareas"></div>
+    <button class="linkbtn" onclick="agregarFilaTarea()">➕ Agregar tarea</button>
+    <button class="linkbtn" style="color:var(--muted)" onclick="restaurarTareas()">↺ Volver a las sugeridas</button>
+    <div class="m-actions"><button class="btn gris" onclick="cerrar('dlgTareas')">Cancelar</button><button class="btn prim" onclick="guardarTareas()">💾 Guardar</button></div>
+  </div>
+</div>
+
+<div id="toast"></div>
 
 <script>
 /* =====================================================================
-   CONFIGURACIÓN
-   Para que todos los equipos vean lo mismo en tiempo real, pega aquí el
-   mismo firebaseConfig que usan tus otros módulos (proyecto crea3d-pedidos).
-   Si lo dejas en null, funciona solo en este equipo (se guarda en el navegador).
+   CONFIGURACIÓN (proyecto crea3d-pedidos)
    ===================================================================== */
 const FIREBASE_CONFIG = {
   apiKey: "AIzaSyDE7NjpVdfL3uSfynv4RzDyGYT9jtY6kZ8",
@@ -248,20 +436,14 @@ const FIREBASE_CONFIG = {
   messagingSenderId: "1018801484372",
   appId: "1:1018801484372:web:1ba0cd28cbbba6f605b3c1"
 };
-/* Ejemplo:
-const FIREBASE_CONFIG = {
-  apiKey: "...", authDomain: "crea3d-pedidos.firebaseapp.com", projectId: "crea3d-pedidos",
-  storageBucket: "...", messagingSenderId: "...", appId: "..."
-};
-*/
 const COL_IMP = 'impresoras';
 const COL_HIST = 'historial_impresiones';
+const COL_MANT = 'mantenimientos';
+const COL_FOTOS = 'impresoras_fotos';   // una foto por impresora (documento aparte)
 
-/* Datos en vivo (para el programa puente). Si un documento de impresora trae:
-   live: { actualizado: <ms>, desde: <ms en que cambió de estado>,
-           estado: 'imprimiendo'|'pausada'|'lista'|'disponible'|'error',
-           archivo: 'x', progreso: 0-1, restanteSeg: 1234, hotend: 210, cama: 60 }
-   y tiene menos de 7 minutos, el tablero lo muestra "En vivo" y usa esos datos. */
+/* Datos en vivo que escribe el programa puente:
+   live: { actualizado, desde, estado, archivo, progreso(0-1), restanteSeg, hotend, cama }
+   Si tienen menos de 7 minutos, la tarjeta dice "En vivo" y los usa. */
 const VIVO_MAX_MS = 7 * 60000;
 
 /* ===================== ALMACENAMIENTO ===================== */
@@ -273,39 +455,48 @@ function crearAlmacen(){
     try{
       if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
       const db = firebase.firestore();
-      const err = e => { console.error(e); setSync('⚠ Error de nube: ' + (e.code || e.message), true); };
+      const err = e => { console.error(e); setSync('⚠️ Error de nube: ' + (e.code || e.message), true); };
       return {
         nube:true,
         escucharImpresoras: cb => db.collection(COL_IMP).onSnapshot(s => cb(s.docs.map(d => ({id:d.id, ...d.data()}))), err),
-        escucharHistorial: cb => db.collection(COL_HIST).orderBy('fin','desc').limit(1000).onSnapshot(s => cb(s.docs.map(d => ({id:d.id, ...d.data()}))), err),
+        escucharHistorial: cb => db.collection(COL_HIST).orderBy('fin','desc').limit(3000).onSnapshot(s => cb(s.docs.map(d => ({id:d.id, ...d.data()}))), err),
+        escucharMant: cb => db.collection(COL_MANT).orderBy('fecha','desc').limit(300).onSnapshot(s => cb(s.docs.map(d => ({id:d.id, ...d.data()}))), err),
         crearImpresora: p => { const {id, ...d} = p; return db.collection(COL_IMP).doc(id).set(limpiar(d)).catch(err); },
         actualizarImpresora: (id, c) => db.collection(COL_IMP).doc(id).update(limpiar(c)).catch(err),
         borrarImpresora: id => db.collection(COL_IMP).doc(id).delete().catch(err),
         agregarHistorial: h => db.collection(COL_HIST).add(limpiar(h)).catch(err),
-        borrarHistorial: id => db.collection(COL_HIST).doc(id).delete().catch(err)
+        borrarHistorial: id => db.collection(COL_HIST).doc(id).delete().catch(err),
+        agregarMant: m => db.collection(COL_MANT).add(limpiar(m)).catch(err),
+        borrarMant: id => db.collection(COL_MANT).doc(id).delete().catch(err),
+        escucharFotos: cb => db.collection(COL_FOTOS).onSnapshot(s => { const f = {}; s.docs.forEach(d => { const x = d.data(); if (x && x.img) f[d.id] = x.img; }); cb(f); }, err),
+        guardarFoto: (id, img) => db.collection(COL_FOTOS).doc(id).set({img, ts:Date.now()}).catch(err),
+        borrarFoto: id => db.collection(COL_FOTOS).doc(id).delete().catch(err)
       };
     }catch(e){ console.error('Firebase no inició, uso modo local', e); }
   }
-  // ---- Modo local (localStorage) ----
-  const KI = 'crea3d_impresoras', KH = 'crea3d_historial_impresiones';
-  const subsI = [], subsH = [];
+  // ---- Modo local (solo este navegador) ----
+  const KI='crea3d_impresoras', KH='crea3d_historial_impresiones', KM='crea3d_mantenimientos';
+  const subs = {[KI]:[], [KH]:[], [KM]:[]}, subFotos = [];
   const leer = k => { try { return JSON.parse(localStorage.getItem(k)) || []; } catch { return []; } };
+  const orden = (k, v) => k===KH ? v.sort((a,b)=>b.fin-a.fin) : k===KM ? v.sort((a,b)=>b.fecha-a.fecha) : v;
+  const emitir = () => Object.keys(subs).forEach(k => subs[k].forEach(f => f(orden(k, leer(k)))));
   const escribir = (k, v) => { localStorage.setItem(k, JSON.stringify(v)); emitir(); };
-  const emitir = () => {
-    const i = leer(KI), h = leer(KH).sort((a,b) => b.fin - a.fin);
-    subsI.forEach(f => f(i)); subsH.forEach(f => f(h));
-  };
   window.addEventListener('storage', emitir);
   const nuevoId = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7);
+  const escuchar = k => cb => { subs[k].push(cb); cb(orden(k, leer(k))); };
   return {
     nube:false,
-    escucharImpresoras: cb => { subsI.push(cb); cb(leer(KI)); },
-    escucharHistorial: cb => { subsH.push(cb); cb(leer(KH).sort((a,b) => b.fin - a.fin)); },
+    escucharImpresoras: escuchar(KI), escucharHistorial: escuchar(KH), escucharMant: escuchar(KM),
     crearImpresora: async p => escribir(KI, [...leer(KI), limpiar(p)]),
     actualizarImpresora: async (id, c) => escribir(KI, leer(KI).map(p => p.id === id ? {...p, ...limpiar(c)} : p)),
     borrarImpresora: async id => escribir(KI, leer(KI).filter(p => p.id !== id)),
     agregarHistorial: async h => escribir(KH, [...leer(KH), {id:nuevoId(), ...limpiar(h)}]),
-    borrarHistorial: async id => escribir(KH, leer(KH).filter(h => h.id !== id))
+    borrarHistorial: async id => escribir(KH, leer(KH).filter(h => h.id !== id)),
+    agregarMant: async m => escribir(KM, [...leer(KM), {id:nuevoId(), ...limpiar(m)}]),
+    borrarMant: async id => escribir(KM, leer(KM).filter(h => h.id !== id)),
+    escucharFotos: cb => { const f = () => { try { cb(JSON.parse(localStorage.getItem('crea3d_fotos_imp')) || {}); } catch { cb({}); } }; subFotos.push(f); f(); },
+    guardarFoto: async (id, img) => { const f = JSON.parse(localStorage.getItem('crea3d_fotos_imp') || '{}'); f[id] = img; localStorage.setItem('crea3d_fotos_imp', JSON.stringify(f)); subFotos.forEach(x => x()); },
+    borrarFoto: async id => { const f = JSON.parse(localStorage.getItem('crea3d_fotos_imp') || '{}'); delete f[id]; localStorage.setItem('crea3d_fotos_imp', JSON.stringify(f)); subFotos.forEach(x => x()); }
   };
 }
 
@@ -313,6 +504,10 @@ function crearAlmacen(){
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const idNuevo = () => 'imp_' + Date.now().toString(36) + Math.random().toString(36).slice(2,6);
+function toast(msg){ const t=$('toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(t._t); t._t=setTimeout(()=>t.classList.remove('show'),2600); }
+function setSync(txt, error){ const c=$('chipSync'); c.textContent=txt; c.style.color = error ? '#f87171' : '#34d399'; }
+function abrir(id){ $(id).classList.add('open'); }
+function cerrar(id){ $(id).classList.remove('open'); }
 
 function fmtDur(ms){
   const t = Math.max(0, Math.round(ms / 1000));
@@ -331,15 +526,36 @@ function fmtHora(ts){
   return d.toLocaleDateString('es-MX', {day:'numeric', month:'short'}) + ' ' + hora;
 }
 const fmtFecha = ts => new Date(ts).toLocaleString('es-MX', {day:'2-digit', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit'});
+const fmtDia = ts => new Date(ts).toLocaleDateString('es-MX', {day:'numeric', month:'short', year:'numeric'});
 
-const ETIQUETA = {disponible:'Disponible', imprimiendo:'Imprimiendo', pausada:'Pausada', lista:'¡Lista para retirar!', mantenimiento:'Mantenimiento', error:'⚠ Se detuvo'};
+const ETIQUETA = {disponible:'🟢 Libre', imprimiendo:'🖨️ Imprimiendo', pausada:'⏸ En pausa', lista:'📦 ¡Retirar pieza!', mantenimiento:'🔧 Mantenimiento', error:'⚠️ Se detuvo'};
 
-/* Calcula tiempos de una impresora (usa datos en vivo si existen) */
+/* ===================== DIBUJOS DE LAS MÁQUINAS ===================== */
+const ICONOS = {
+  abierta: {nombre:'Abierta', svg:`<svg viewBox="0 0 100 100"><rect x="10" y="84" width="80" height="8" rx="3" fill="#374151"/><rect x="16" y="14" width="7" height="72" rx="2" fill="#4b5563"/><rect x="77" y="14" width="7" height="72" rx="2" fill="#4b5563"/><rect x="14" y="10" width="72" height="7" rx="3" fill="#374151"/><rect x="20" y="38" width="60" height="5" rx="2" fill="#6b7280"/><rect x="42" y="32" width="16" height="18" rx="3" fill="#7c3aed"/><path d="M47 50h6l-3 6z" fill="#f59e0b"/><rect x="24" y="72" width="52" height="6" rx="2" fill="#94a3b8"/><rect x="38" y="62" width="14" height="10" rx="2" fill="#60a5fa"/><circle cx="92" cy="30" r="0"/></svg>`},
+  mini: {nombre:'Mini', svg:`<svg viewBox="0 0 100 100"><rect x="14" y="82" width="72" height="9" rx="3" fill="#374151"/><rect x="18" y="12" width="9" height="72" rx="3" fill="#4b5563"/><rect x="20" y="34" width="52" height="6" rx="2" fill="#6b7280"/><rect x="50" y="28" width="16" height="18" rx="3" fill="#7c3aed"/><path d="M55 46h6l-3 6z" fill="#f59e0b"/><rect x="36" y="72" width="44" height="6" rx="2" fill="#94a3b8"/><rect x="52" y="62" width="12" height="10" rx="2" fill="#60a5fa"/></svg>`},
+  cerrada: {nombre:'Cerrada', svg:`<svg viewBox="0 0 100 100"><rect x="12" y="8" width="76" height="84" rx="8" fill="#374151"/><rect x="19" y="16" width="62" height="58" rx="4" fill="#bfdbfe" opacity=".55"/><rect x="22" y="26" width="56" height="4" rx="2" fill="#6b7280"/><rect x="42" y="22" width="16" height="14" rx="3" fill="#7c3aed"/><path d="M47 36h6l-3 5z" fill="#f59e0b"/><rect x="26" y="62" width="48" height="5" rx="2" fill="#94a3b8"/><rect x="42" y="53" width="14" height="9" rx="2" fill="#60a5fa"/><rect x="19" y="79" width="22" height="6" rx="3" fill="#9ca3af"/><circle cx="74" cy="82" r="3" fill="#22c55e"/></svg>`},
+  resina: {nombre:'Resina', svg:`<svg viewBox="0 0 100 100"><rect x="14" y="70" width="72" height="22" rx="5" fill="#374151"/><rect x="22" y="76" width="22" height="8" rx="2" fill="#93c5fd"/><path d="M22 70V24a8 8 0 0 1 8-8h40a8 8 0 0 1 8 8v46z" fill="#f59e0b" opacity=".75"/><rect x="46" y="20" width="6" height="50" rx="2" fill="#4b5563" opacity=".8"/><rect x="34" y="40" width="30" height="5" rx="2" fill="#6b7280"/><rect x="36" y="60" width="28" height="9" rx="2" fill="#a78bfa"/></svg>`},
+  grande: {nombre:'Grande', svg:`<svg viewBox="0 0 100 100"><rect x="4" y="84" width="92" height="8" rx="3" fill="#374151"/><rect x="8" y="10" width="7" height="76" rx="2" fill="#4b5563"/><rect x="85" y="10" width="7" height="76" rx="2" fill="#4b5563"/><rect x="6" y="6" width="88" height="7" rx="3" fill="#374151"/><rect x="12" y="36" width="76" height="5" rx="2" fill="#6b7280"/><rect x="40" y="30" width="16" height="18" rx="3" fill="#7c3aed"/><path d="M45 48h6l-3 6z" fill="#f59e0b"/><rect x="14" y="72" width="72" height="6" rx="2" fill="#94a3b8"/><rect x="24" y="60" width="24" height="12" rx="2" fill="#60a5fa"/></svg>`}
+};
+function iconoDe(p){
+  if (p.icono && ICONOS[p.icono]) return p.icono;
+  const t = `${p.marca||''} ${p.modelo||''}`.toLowerCase();
+  if ((p.tipo||'').startsWith('Resina') || /mars|saturn|photon|halot|resina/.test(t)) return 'resina';
+  if (/mini/.test(t)) return 'mini';
+  if (/k1|k2|flashforge|creator|carbon|adventurer|qidi|p1s|x1|p2s|h2d|voron/.test(t)) return 'cerrada';
+  if (/max|plus|kobra 3/.test(t)) return 'grande';
+  return 'abierta';
+}
+const svgDe = p => ICONOS[iconoDe(p)].svg;
+let FOTOS = {};
+const maqHTML = p => FOTOS[p.id] ? `<div class="maq foto"><img src="${FOTOS[p.id]}" alt="${esc(p.nombre)}"></div>` : `<div class="maq">${svgDe(p)}</div>`;
+
+/* ===================== CÁLCULO DE TIEMPOS ===================== */
 function calcular(p, ahora = Date.now()){
   const live = p.live && p.live.actualizado && (ahora - p.live.actualizado < VIVO_MAX_MS) ? p.live : null;
   const t = p.trabajo;
   let r = {live, estado: p.estado || 'disponible', restante:0, progreso:0, transcurrido:0, fin:null, archivo: t?.archivo || ''};
-
   if (t && (p.estado === 'imprimiendo' || p.estado === 'pausada')){
     let pausado = t.pausadoAcum || 0;
     if (p.estado === 'pausada' && t.pausadaEn) pausado += ahora - t.pausadaEn;
@@ -353,13 +569,12 @@ function calcular(p, ahora = Date.now()){
     let le = live.estado;
     const activo = le === 'imprimiendo' || le === 'pausada';
     if (!activo){
-      if (!t) le = p.estado === 'mantenimiento' ? 'mantenimiento' : 'disponible';     // nada pendiente
-      else if ((t.inicio || 0) > (live.desde || 0)) le = null;                        // trabajo registrado después: manda el modo manual
-      else if (le === 'disponible') le = 'lista';                                     // terminó y falta confirmar
+      if (!t) le = p.estado === 'mantenimiento' ? 'mantenimiento' : 'disponible';
+      else if ((t.inicio || 0) > (live.desde || 0)) le = null;
+      else if (le === 'disponible') le = 'lista';
     }
     if (le){
-      r.estado = le;
-      r.controlado = activo;
+      r.estado = le; r.controlado = activo;
       if (activo || le === 'lista' || le === 'error'){
         if (live.archivo && !t?.archivo) r.archivo = live.archivo;
         if (typeof live.progreso === 'number') r.progreso = le === 'lista' ? 1 : live.progreso;
@@ -376,79 +591,149 @@ function calcular(p, ahora = Date.now()){
   return r;
 }
 
-/* ===================== ESTADO ===================== */
-let impresoras = [], historial = [];
-let estadosPrevios = {};          // id -> estado mostrado (para detectar cambios)
-let primeraCarga = true;
+/* ===================== ESTADO GENERAL ===================== */
+let impresoras = [], historial = [], mantenimientos = [];
+let estadosPrevios = {}, primeraCarga = true, impActual = null, tareaActual = null, vista = 'tablero';
 const avisados = new Set(JSON.parse(localStorage.getItem('crea3d_avisados') || '[]'));
-let impActual = null;             // impresora con la que trabaja un diálogo
+
+/* ===================== MANTENIMIENTO: tareas y horas ===================== */
+const TAREAS_FDM = [
+  {ic:'🧽', nombre:'Limpiar la cama con alcohol', horas:20, dias:null},
+  {ic:'🧹', nombre:'Quitar polvo y restos de filamento', horas:null, dias:7},
+  {ic:'🛢️', nombre:'Lubricar ejes y varillas', horas:200, dias:null},
+  {ic:'🔩', nombre:'Revisar tornillos y bandas', horas:300, dias:null},
+  {ic:'🔥', nombre:'Revisar o cambiar la boquilla', horas:300, dias:null},
+  {ic:'🌀', nombre:'Limpiar ventiladores', horas:null, dias:30}
+];
+const TAREAS_RESINA = [
+  {ic:'🧽', nombre:'Limpiar la plataforma', horas:20, dias:null},
+  {ic:'🫗', nombre:'Filtrar y revisar la resina del tanque', horas:null, dias:7},
+  {ic:'🎞️', nombre:'Revisar la película FEP del tanque', horas:100, dias:null},
+  {ic:'📐', nombre:'Revisar la nivelación de la plataforma', horas:100, dias:null},
+  {ic:'🖥️', nombre:'Limpiar la pantalla LCD', horas:null, dias:30}
+];
+const esResina = p => iconoDe(p) === 'resina' || (p.tipo||'').startsWith('Resina');
+const tareaId = () => 't' + Math.random().toString(36).slice(2,8);
+
+function horasMaquina(p, ahora = Date.now()){
+  let seg = historial.filter(h => h.impresoraId === p.id).reduce((s,h) => s + (h.realSeg||0), 0);
+  const c = calcular(p, ahora);
+  if (c.estado === 'imprimiendo' || c.estado === 'pausada'){
+    if (c.transcurrido) seg += c.transcurrido/1000;
+    else if (p.trabajo?.inicio) seg += Math.max(0, (ahora - p.trabajo.inicio)/1000);
+  }
+  return (Number(p.horasPrevias)||0) + seg/3600;
+}
+function tareasNuevas(p){
+  const h = horasMaquina(p), ahora = Date.now();
+  return (esResina(p) ? TAREAS_RESINA : TAREAS_FDM).map(t => ({id:tareaId(), ...t, ultHoras:h, ultFecha:ahora}));
+}
+/* Si una impresora todavía no tiene tareas, se le crean las sugeridas (una sola vez) */
+const creandoTareas = new Set();
+function asegurarTareas(){
+  impresoras.forEach(p => {
+    if (!Array.isArray(p.mant) && !creandoTareas.has(p.id)){
+      creandoTareas.add(p.id);
+      almacen.actualizarImpresora(p.id, {mant: tareasNuevas(p)});
+    }
+  });
+}
+function estadoTarea(p, t, horas){
+  const usadas = Math.max(0, horas - (t.ultHoras||0));
+  const dias = Math.max(0, (Date.now() - (t.ultFecha||Date.now())) / 86400000);
+  const rh = t.horas ? usadas / t.horas : 0, rd = t.dias ? dias / t.dias : 0;
+  const ratio = Math.max(rh, rd);
+  let txt;
+  if (ratio >= 1) txt = '¡Ya toca!';
+  else {
+    const fh = t.horas ? t.horas - usadas : Infinity, fd = t.dias ? t.dias - dias : Infinity;
+    txt = (t.horas && (fh/(t.horas||1) <= fd/(t.dias||1))) ? `Faltan ${Math.ceil(fh)} h de impresión` : `Faltan ${Math.ceil(fd)} día${Math.ceil(fd)!==1?'s':''}`;
+  }
+  return {ratio, nivel: ratio >= 1 ? 'toca' : ratio >= .8 ? 'pronto' : 'ok', txt};
+}
+function pendientesMant(p){
+  const h = horasMaquina(p);
+  return (p.mant||[]).map(t => ({t, e: estadoTarea(p, t, h)})).filter(x => x.e.nivel !== 'ok').sort((a,b) => b.e.ratio - a.e.ratio);
+}
 
 /* ===================== TABLERO ===================== */
 function ordenar(lista){
   const pr = {lista:0, error:0, imprimiendo:1, pausada:2, disponible:3, mantenimiento:4};
-  return [...lista].sort((a,b) => {
-    const ea = calcular(a).estado, eb = calcular(b).estado;
-    return (pr[ea] - pr[eb]) || a.nombre.localeCompare(b.nombre);
-  });
+  return [...lista].sort((a,b) => (pr[calcular(a).estado] - pr[calcular(b).estado]) || a.nombre.localeCompare(b.nombre));
 }
-
 function htmlTarjeta(p){
   const c = calcular(p), t = p.trabajo || {};
   const sub = [p.marca, p.modelo].filter(Boolean).join(' ');
   let cuerpo = '';
   if (['imprimiendo','pausada','lista','error'].includes(c.estado)){
-    const colorTxt = /^#[0-9a-f]{6}$/i.test(t.color || '') ? '' : t.color;
-    const meta = [t.pedido && '📦 ' + t.pedido, [t.material, colorTxt].filter(Boolean).join(' '), t.gramos && t.gramos + ' g'].filter(Boolean).join(' · ');
-    const chip = /^#[0-9a-f]{6}$/i.test(t.color || '') ? `<span class="chip-color" style="background:${t.color}"></span> ` : '';
+    const esHex = /^#[0-9a-f]{6}$/i.test(t.color || '');
+    const meta = [t.pedido && '📦 ' + t.pedido, [t.material, esHex ? '' : t.color].filter(Boolean).join(' '), t.gramos && t.gramos + ' g'].filter(Boolean).join(' · ');
     cuerpo += `<div class="archivo">📄 ${esc(c.archivo || 'Sin nombre')}</div>`;
-    if (meta || chip) cuerpo += `<div class="meta">${chip}${esc(meta)}</div>`;
+    if (meta || esHex) cuerpo += `<div class="meta">${esHex ? `<span class="chip-color" style="background:${t.color}"></span> ` : ''}${esc(meta)}</div>`;
     cuerpo += `<div class="barra"><div class="relleno" data-bar style="width:${(c.progreso*100).toFixed(1)}%"></div></div>`;
     if (c.estado === 'lista' || c.estado === 'error'){
-      cuerpo += c.estado === 'lista'
-        ? `<div class="aviso-lista">✅ Terminó la impresión — retira la pieza</div>`
-        : `<div class="aviso-lista">⚠ La impresora se detuvo o se canceló. ¿Cómo salió?</div>`;
-      cuerpo += `<div class="acciones">
-        <button class="btn verde grande" data-acc="retirar">${c.estado === 'lista' ? '✔ Pieza retirada' : '✔ Salió bien'}</button>
+      cuerpo += c.estado === 'lista' ? `<div class="aviso">✅ Ya terminó. Saca la pieza.</div>` : `<div class="aviso">⚠️ La impresora se detuvo o se canceló. ¿Cómo salió?</div>`;
+      cuerpo += `<div class="acciones"><button class="btn verde grande" data-acc="retirar">${c.estado === 'lista' ? '✔ Pieza retirada' : '✔ Salió bien'}</button>
         <button class="btn rojo" data-acc="falla">✖ Salió mal</button></div>`;
     } else {
       cuerpo += `<div class="tiempos">
-        <div><b data-rest>${fmtDur(c.restante)}</b><span>${c.estado === 'pausada' ? 'falta (en pausa)' : 'falta'}</span></div>
-        <div><b data-pct>${Math.floor(c.progreso*100)}%</b><span>avance</span></div>
-        <div><b data-fin>${c.fin ? fmtHora(c.fin) : '—'}</b><span>termina</span></div></div>`;
+        <div><b data-rest>${fmtDur(c.restante)}</b><span>${c.estado === 'pausada' ? 'FALTA (EN PAUSA)' : 'FALTA'}</span></div>
+        <div><b data-pct>${Math.floor(c.progreso*100)}%</b><span>AVANCE</span></div>
+        <div><b data-fin>${c.fin ? fmtHora(c.fin) : '—'}</b><span>TERMINA</span></div></div>`;
       const manuales = c.controlado ? '' :
         (c.estado === 'pausada' ? '<button class="btn prim" data-acc="reanudar">▶ Reanudar</button>' : '<button class="btn" data-acc="pausar">⏸ Pausar</button>')
-        + '<button class="btn" data-acc="ajustar">⏱ Ajustar tiempo</button>';
-      cuerpo += `<div class="acciones">${manuales}
-        <button class="btn verde" data-acc="retirar">✔ Terminó</button>
-        <button class="btn rojo" data-acc="falla">✖ Falló</button></div>`;
+        + '<button class="btn" data-acc="ajustar">⏱️ Ajustar</button>';
+      cuerpo += `<div class="acciones">${manuales}<button class="btn verde" data-acc="retirar">✔ Terminó</button><button class="btn rojo" data-acc="falla">✖ Falló</button></div>`;
     }
   } else if (c.estado === 'mantenimiento'){
-    cuerpo += `<div class="meta">🔧 ${esc(p.notaMant || 'En mantenimiento')}</div>
-      <div class="acciones"><button class="btn verde grande" data-acc="habilitar">✔ Ya está lista para usar</button></div>`;
+    cuerpo += `<div class="meta" style="font-size:14px">🔧 ${esc(p.notaMant || 'En mantenimiento')}</div>
+      <div class="acciones"><button class="btn verde grande" data-acc="habilitar">✔ Ya quedó, se puede usar</button></div>`;
   } else {
-    cuerpo += `<div class="meta">Lista para usarse${p.notas ? ' · ' + esc(p.notas) : ''}</div>
+    cuerpo += `${p.notas ? `<div class="meta">${esc(p.notas)}</div>` : ''}
       <div class="acciones"><button class="btn prim grande" data-acc="iniciar">▶ Iniciar impresión</button>
-      <button class="btn" data-acc="mant" title="Mantenimiento">🔧</button></div>`;
+      <button class="btn" style="flex:0 0 52px" data-acc="mant" title="Poner en mantenimiento">🔧</button></div>`;
   }
-  const temps = c.live && (c.live.hotend != null || c.live.cama != null)
-    ? `<div class="meta">🌡 Boquilla ${c.live.hotend ?? '—'}° · Cama ${c.live.cama ?? '—'}°</div>` : '';
+  const temps = c.live && (c.live.hotend != null || c.live.cama != null) && c.estado !== 'disponible'
+    ? `<div class="meta">🌡️ Boquilla ${c.live.hotend ?? '—'}° · Cama ${c.live.cama ?? '—'}°</div>` : '';
+  const pm = pendientesMant(p);
+  const alerta = pm.length ? `<div class="mant-alerta ${pm[0].e.nivel==='toca'?'roja':''}" data-acc="vermant">🔧 ${pm[0].e.nivel==='toca'?'Necesita':'Pronto'}: ${esc(pm[0].t.nombre)}${pm.length>1?` y ${pm.length-1} más`:''}</div>` : '';
   return `<div class="card e-${c.estado}" data-id="${p.id}">
-    <div class="card-top"><div><h3>${esc(p.nombre)}</h3><small>${esc(sub)}${c.live ? (sub ? ' · ' : '') + '<span class="vivo">● En vivo</span>' : ''}</small></div>
-    <span class="badge b-${c.estado}">${ETIQUETA[c.estado]}</span></div>${cuerpo}${temps}</div>`;
+    <div class="card-top">${maqHTML(p)}
+      <div style="min-width:0"><h3>${esc(p.nombre)}</h3><div class="sub">${esc(sub)}${c.live ? (sub?' · ':'') + '<span class="vivo">● En vivo</span>' : ''}</div>
+      <span class="estado b-${c.estado}">${ETIQUETA[c.estado]}</span></div></div>
+    ${cuerpo}${temps}${alerta}</div>`;
 }
-
-function renderTablero(){
-  const grid = $('gridImpresoras');
-  if (!impresoras.length){
-    grid.innerHTML = `<div class="vacio" style="grid-column:1/-1">Aún no tienes impresoras registradas.<br><br>
-      <button class="btn prim" onclick="abrirImpresora()">➕ Agregar mi primera impresora</button></div>`;
-  } else {
-    grid.innerHTML = ordenar(impresoras).map(htmlTarjeta).join('');
+function renderMantPanel(){
+  const el = $('mantPanel'); if (!el) return;
+  if (!impresoras.length){ el.innerHTML = ''; return; }
+  const filas = [];
+  impresoras.forEach(p => pendientesMant(p).forEach(x => filas.push({p, ...x})));
+  filas.sort((a,b) => b.e.ratio - a.e.ratio);
+  if (!filas.length){
+    el.innerHTML = `<div class="mant-panel aldia"><span style="font-size:26px">✅</span><div style="flex:1"><b>Mantenimiento al día</b><div class="meta">Ninguna impresora necesita mantenimiento por ahora.</div></div>
+      <button class="btn gris" onclick="mostrarVista('mant')">🔧 Ver mantenimiento</button></div>`;
+    return;
   }
+  const tocan = filas.filter(f => f.e.nivel === 'toca').length;
+  el.innerHTML = `<div class="mant-panel ${tocan ? 'roja' : ''}">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+      <div><h2>🔧 Mantenimiento que toca</h2><div class="meta">${tocan ? `${tocan} tarea${tocan!==1?'s':''} ya toca${tocan!==1?'n':''}` : 'Nada urgente'}${filas.length - tocan ? ` · ${filas.length - tocan} pronto` : ''}. Cuando la termines, toca ✔ Ya lo hice.</div></div>
+      <button class="btn gris" onclick="mostrarVista('mant')">Ver todo →</button></div>
+    ${filas.slice(0, 6).map(f => `<div class="mrow">${maqHTML(f.p)}
+      <div class="mtxt"><b>${esc(f.t.ic || '🔧')} ${esc(f.t.nombre)}</b><div>${esc(f.p.nombre)} · ${esc(f.e.txt)}</div></div>
+      <span class="nivel ${f.e.nivel}">${f.e.nivel === 'toca' ? '🔴 ¡Ya toca!' : '🟠 Pronto'}</span>
+      <button class="btn ${f.e.nivel === 'toca' ? 'rojo' : ''}" style="${f.e.nivel === 'toca' ? 'background:var(--rojo);color:#fff' : 'background:var(--naranja);color:#fff'}" onclick="abrirHecho('${f.p.id}','${f.t.id}')">✔ Ya lo hice</button></div>`).join('')}
+    ${filas.length > 6 ? `<div class="meta" style="padding-top:8px">…y ${filas.length - 6} más en la pestaña 🔧 Mantenimiento.</div>` : ''}
+  </div>`;
+}
+function renderTablero(){
+  renderMantPanel();
+  const grid = $('gridImpresoras');
+  grid.innerHTML = impresoras.length ? ordenar(impresoras).map(htmlTarjeta).join('')
+    : `<div class="vacio">Aún no hay impresoras registradas.<br><br><button class="btn prim" onclick="abrirImpresora()">➕ Agregar la primera</button></div>`;
   estadosPrevios = Object.fromEntries(impresoras.map(p => [p.id, calcular(p).estado]));
   renderResumen();
 }
-
 function renderResumen(){
   const ahora = Date.now();
   const cs = impresoras.map(p => ({p, c: calcular(p, ahora)}));
@@ -459,26 +744,20 @@ function renderResumen(){
   $('cMant').textContent = n('mantenimiento');
   const corriendo = cs.filter(x => x.c.estado === 'imprimiendo').sort((a,b) => a.c.restante - b.c.restante);
   const px = $('proxima');
-  if (corriendo.length && !n('disponible')){
-    const x = corriendo[0];
-    px.style.display = ''; px.textContent = `⏳ Próxima en liberarse: ${x.p.nombre} en ${fmtDur(x.c.restante)} (${fmtHora(x.c.fin)})`;
-  } else px.style.display = 'none';
+  if (corriendo.length && !n('disponible')){ const x = corriendo[0]; px.style.display = 'block'; px.textContent = `⏳ Ninguna está libre. La próxima en liberarse es ${x.p.nombre}, en ${fmtDur(x.c.restante)} (${fmtHora(x.c.fin)}).`; }
+  else px.style.display = 'none';
   const listas = n('lista') + n('error');
   document.title = (listas ? `(${listas}) ` : '') + 'Monitor de Impresoras · Crea3D';
+  const cl = $('cnt-listas'); cl.textContent = listas; cl.style.display = listas ? 'block' : 'none';
+  const pend = impresoras.filter(p => pendientesMant(p).some(x => x.e.nivel === 'toca')).length;
+  const cm = $('cnt-mant'); cm.textContent = pend; cm.style.display = pend ? 'block' : 'none';
 }
-
-/* Actualización cada segundo sin redibujar todo */
 function tic(){
-  const ahora = Date.now();
-  let cambio = false;
+  const ahora = Date.now(); let cambio = false;
   for (const p of impresoras){
     const c = calcular(p, ahora);
-    if (estadosPrevios[p.id] !== c.estado){
-      if (c.estado === 'lista' || c.estado === 'error') avisarTermino(p, c);
-      cambio = true;
-    }
-    const card = document.querySelector(`.card[data-id="${p.id}"]`);
-    if (!card) continue;
+    if (estadosPrevios[p.id] !== c.estado){ if (c.estado === 'lista' || c.estado === 'error') avisarTermino(p, c); cambio = true; }
+    const card = document.querySelector(`.card[data-id="${p.id}"]`); if (!card) continue;
     const q = s => card.querySelector(s);
     if (q('[data-rest]')) q('[data-rest]').textContent = fmtDur(c.restante);
     if (q('[data-pct]')) q('[data-pct]').textContent = Math.floor(c.progreso*100) + '%';
@@ -489,34 +768,29 @@ function tic(){
 }
 
 /* ===================== AVISOS ===================== */
-function claveAviso(p){ return p.id + '-' + (p.trabajo?.inicio || ''); }
 function avisarTermino(p, c){
-  const k = claveAviso(p);
+  const k = p.id + '-' + (p.trabajo?.inicio || '');
   if (avisados.has(k)) return;
-  avisados.add(k);
-  localStorage.setItem('crea3d_avisados', JSON.stringify([...avisados].slice(-200)));
+  avisados.add(k); localStorage.setItem('crea3d_avisados', JSON.stringify([...avisados].slice(-200)));
   if (primeraCarga) return;
   sonar();
   if ('Notification' in window && Notification.permission === 'granted'){
-    const tit = c.estado === 'error' ? '⚠ ' + p.nombre + ' se detuvo' : '✅ ' + p.nombre + ' terminó';
+    const tit = c.estado === 'error' ? '⚠️ ' + p.nombre + ' se detuvo' : '✅ ' + p.nombre + ' terminó';
     try { new Notification(tit, {body: c.archivo || 'Revisa la impresora'}); } catch(e){}
   }
 }
 function sonar(){
   try{
     const ac = new (window.AudioContext || window.webkitAudioContext)();
-    [0, .25, .5].forEach((d, i) => {
-      const o = ac.createOscillator(), g = ac.createGain();
-      o.frequency.value = [660, 880, 1100][i]; o.connect(g); g.connect(ac.destination);
-      g.gain.setValueAtTime(.25, ac.currentTime + d); g.gain.exponentialRampToValueAtTime(.001, ac.currentTime + d + .22);
-      o.start(ac.currentTime + d); o.stop(ac.currentTime + d + .23);
-    });
+    [0,.25,.5].forEach((d,i) => { const o=ac.createOscillator(), g=ac.createGain(); o.frequency.value=[660,880,1100][i]; o.connect(g); g.connect(ac.destination);
+      g.gain.setValueAtTime(.25, ac.currentTime+d); g.gain.exponentialRampToValueAtTime(.001, ac.currentTime+d+.22); o.start(ac.currentTime+d); o.stop(ac.currentTime+d+.23); });
   }catch(e){}
 }
 function actualizarBotonAvisos(){
   const b = $('btnAvisos');
   if (!('Notification' in window)) { b.textContent = '🔔 Sonido activo'; return; }
-  b.textContent = Notification.permission === 'granted' ? '🔔 Avisos activos' : '🔔 Activar avisos';
+  const on = Notification.permission === 'granted';
+  b.textContent = on ? '🔔 Avisos activos' : '🔔 Activar avisos'; b.classList.toggle('on', on);
 }
 $('btnAvisos').onclick = async () => {
   if ('Notification' in window && Notification.permission !== 'granted') await Notification.requestPermission();
@@ -532,16 +806,13 @@ $('gridImpresoras').addEventListener('click', e => {
   if (acc === 'iniciar') abrirInicio(p);
   else if (acc === 'pausar') almacen.actualizarImpresora(p.id, {estado:'pausada', trabajo:{...p.trabajo, pausadaEn: ahora}});
   else if (acc === 'reanudar') almacen.actualizarImpresora(p.id, {estado:'imprimiendo', trabajo:{...p.trabajo, pausadoAcum:(p.trabajo.pausadoAcum||0) + (ahora - (p.trabajo.pausadaEn||ahora)), pausadaEn:null}});
-  else if (acc === 'ajustar'){
-    const c = calcular(p); $('aHoras').value = Math.floor(c.restante/3600000); $('aMin').value = Math.round((c.restante%3600000)/60000);
-    $('dlgAjuste').showModal();
-  }
-  else if (acc === 'retirar') cerrarTrabajo(p, 'exitosa');
-  else if (acc === 'falla'){ $('fNota').value = ''; $('dlgFalla').showModal(); }
-  else if (acc === 'mant'){ $('mMotivo').value = ''; $('dlgMant').showModal(); }
-  else if (acc === 'habilitar') almacen.actualizarImpresora(p.id, {estado:'disponible', notaMant:null});
+  else if (acc === 'ajustar'){ const c = calcular(p); $('aHoras').value = Math.floor(c.restante/3600000); $('aMin').value = Math.round((c.restante%3600000)/60000); abrir('dlgAjuste'); }
+  else if (acc === 'retirar'){ cerrarTrabajo(p, 'exitosa'); toast('✔ Listo, quedó guardado en el historial'); }
+  else if (acc === 'falla'){ $('fNota').value = ''; segSet('fMotivo', 0); abrir('dlgFalla'); }
+  else if (acc === 'mant'){ $('mMotivo').value = ''; abrir('dlgMant'); }
+  else if (acc === 'habilitar'){ almacen.actualizarImpresora(p.id, {estado:'disponible', notaMant:null}); toast('🟢 La impresora ya está libre'); }
+  else if (acc === 'vermant') mostrarVista('mant');
 });
-
 async function cerrarTrabajo(p, resultado, motivo){
   const c = calcular(p), t = p.trabajo || {}, ahora = Date.now();
   if (p.trabajo){
@@ -555,57 +826,52 @@ async function cerrarTrabajo(p, resultado, motivo){
   }
   await almacen.actualizarImpresora(p.id, {estado:'disponible', trabajo:null});
 }
-
-$('dlgAjuste').addEventListener('close', () => {
-  if ($('dlgAjuste').returnValue !== 'ok' || !impActual) return;
-  const p = impActual, c = calcular(p);
-  const nuevoRest = ((+$('aHoras').value||0)*3600 + (+$('aMin').value||0)*60);
+function confirmarAjuste(){
+  const p = impActual; if (!p) return; const c = calcular(p);
+  const nuevoRest = (+$('aHoras').value||0)*3600 + (+$('aMin').value||0)*60;
   almacen.actualizarImpresora(p.id, {trabajo:{...p.trabajo, duracionSeg: Math.round(c.transcurrido/1000) + nuevoRest}});
-});
-$('dlgFalla').addEventListener('close', () => {
-  if ($('dlgFalla').returnValue !== 'ok' || !impActual) return;
-  const m = $('fMotivo').value + ($('fNota').value ? ' — ' + $('fNota').value : '');
-  cerrarTrabajo(impActual, 'fallida', m);
-});
-$('dlgMant').addEventListener('close', () => {
-  if ($('dlgMant').returnValue !== 'ok' || !impActual) return;
-  almacen.actualizarImpresora(impActual.id, {estado:'mantenimiento', notaMant: $('mMotivo').value || 'En mantenimiento'});
-});
+  cerrar('dlgAjuste'); toast('⏱️ Tiempo ajustado');
+}
+function segSet(id, i){ document.querySelectorAll('#'+id+' button').forEach((b,j) => b.classList.toggle('on', j===i)); }
+document.querySelectorAll('.seg').forEach(seg => seg.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || seg.id === 'iTipo') return;
+  seg.querySelectorAll('button').forEach(x => x.classList.remove('on')); b.classList.add('on');
+}));
+function confirmarFalla(){
+  const b = document.querySelector('#fMotivo button.on');
+  const motivo = (b ? b.textContent.replace(/^\S+\s/, '') : 'Otro') + ($('fNota').value ? ' — ' + $('fNota').value : '');
+  cerrarTrabajo(impActual, 'fallida', motivo); cerrar('dlgFalla'); toast('Registrado. ¡Suerte en el siguiente intento!');
+}
+function confirmarMant(){
+  almacen.actualizarImpresora(impActual.id, {estado:'mantenimiento', notaMant: $('mMotivo').value.trim() || 'En mantenimiento'});
+  cerrar('dlgMant'); toast('🔧 Puesta en mantenimiento');
+}
 
 /* ===================== INICIAR IMPRESIÓN ===================== */
 function abrirInicio(p){
   impActual = p;
-  $('formIni').reset(); $('lecturaOK').style.display = 'none';
-  $('dlgIniTit').textContent = 'Iniciar impresión · ' + p.nombre;
-  if ((p.tipo || '').startsWith('Resina')) $('jMaterial').value = 'Resina';
-  $('dlgIni').showModal();
+  ['jArchivo','jPedido','jColor','jGramos'].forEach(i => $(i).value = ''); ['jHoras','jMin','jYa'].forEach(i => $(i).value = 0);
+  $('archivoInput').value = ''; $('lecturaOK').style.display = 'none';
+  $('jMaterial').value = esResina(p) ? 'Resina' : 'PLA';
+  $('dlgIniTit').textContent = '▶ Imprimir en ' + p.nombre;
+  abrir('dlgIni');
 }
-$('dlgIni').addEventListener('close', () => {
-  if ($('dlgIni').returnValue !== 'ok' || !impActual) return;
+function confirmarInicio(){
   const dur = (+$('jHoras').value||0)*3600 + (+$('jMin').value||0)*60;
+  if (!$('jArchivo').value.trim()){ toast('👉 Escribe el nombre del archivo o pieza'); $('jArchivo').focus(); return; }
+  if (dur <= 0){ toast('👉 Escribe cuánto tiempo va a tardar'); $('jHoras').focus(); return; }
   const ya = (+$('jYa').value||0) * 60000;
-  almacen.actualizarImpresora(impActual.id, {
-    estado:'imprimiendo',
-    trabajo:{
-      archivo:$('jArchivo').value.trim(), duracionSeg:dur, inicio:Date.now() - ya,
-      pausadoAcum:0, pausadaEn:null, pedido:$('jPedido').value.trim(),
-      material:$('jMaterial').value, color:$('jColor').value.trim(), gramos: $('jGramos').value ? +$('jGramos').value : null
-    }
-  });
-});
-$('formIni').addEventListener('submit', e => {
-  const dur = (+$('jHoras').value||0)*60 + (+$('jMin').value||0);
-  if (e.submitter && e.submitter.value === 'ok' && dur <= 0){ e.preventDefault(); alert('Escribe el tiempo estimado de impresión.'); }
-});
-
-/* Lectura de archivos del laminador */
+  almacen.actualizarImpresora(impActual.id, {estado:'imprimiendo', trabajo:{
+    archivo:$('jArchivo').value.trim(), duracionSeg:dur, inicio:Date.now() - ya, pausadoAcum:0, pausadaEn:null,
+    pedido:$('jPedido').value.trim(), material:$('jMaterial').value, color:$('jColor').value.trim(), gramos: $('jGramos').value ? +$('jGramos').value : null}});
+  cerrar('dlgIni'); toast('▶ ¡Impresión iniciada en ' + impActual.nombre + '!');
+}
 const zona = $('zonaArchivo'), inp = $('archivoInput');
 zona.onclick = () => inp.click();
 zona.ondragover = e => { e.preventDefault(); zona.classList.add('sobre'); };
 zona.ondragleave = () => zona.classList.remove('sobre');
 zona.ondrop = e => { e.preventDefault(); zona.classList.remove('sobre'); if (e.dataTransfer.files[0]) procesarArchivo(e.dataTransfer.files[0]); };
 inp.onchange = () => inp.files[0] && procesarArchivo(inp.files[0]);
-
 async function procesarArchivo(f){
   const ok = $('lecturaOK'); ok.style.display = ''; ok.style.color = ''; ok.textContent = 'Leyendo archivo…';
   try{
@@ -616,30 +882,27 @@ async function procesarArchivo(f){
       if ($('jMin').value == 60){ $('jHoras').value = +$('jHoras').value + 1; $('jMin').value = 0; }
     }
     if (info.gramos) $('jGramos').value = Math.round(info.gramos*10)/10;
-    ok.textContent = info.seg ? `✔ Tiempo leído: ${$('jHoras').value} h ${$('jMin').value} min`+`${info.gramos ? ' · ' + Math.round(info.gramos) + ' g' : ''}`
-                              : '⚠ No encontré el tiempo en el archivo, escríbelo a mano.';
+    ok.textContent = info.seg ? `✔ Tiempo leído: ${$('jHoras').value} h ${$('jMin').value} min${info.gramos ? ' · ' + Math.round(info.gramos) + ' g' : ''}` : '⚠️ No encontré el tiempo en el archivo, escríbelo a mano.';
     if (!info.seg) ok.style.color = 'var(--naranja)';
-  }catch(e){ console.error(e); ok.textContent = '⚠ No pude leer el archivo, escribe los datos a mano.'; ok.style.color = 'var(--naranja)'; }
+  }catch(e){ console.error(e); ok.textContent = '⚠️ No pude leer el archivo, escribe los datos a mano.'; ok.style.color = 'var(--naranja)'; }
 }
-
 function aSegundos(s){
-  let t = 0;
-  const r = (re, m) => { const x = s.match(re); if (x) t += parseFloat(x[1]) * m; };
+  let t = 0; const r = (re, m) => { const x = s.match(re); if (x) t += parseFloat(x[1]) * m; };
   r(/(\d+)\s*d/i, 86400); r(/(\d+)\s*h/i, 3600); r(/(\d+)\s*m(?!s)/i, 60); r(/(\d+)\s*s/i, 1);
   return t;
 }
 function analizarGcode(t){
   const out = {}; let m;
-  if      ((m = t.match(/total estimated time:\s*([^;\n]+)/i)))                          out.seg = aSegundos(m[1]);   // Bambu Studio / Orca
-  else if ((m = t.match(/estimated printing time \(normal mode\)\s*=\s*([^\n]+)/i)))     out.seg = aSegundos(m[1]);   // PrusaSlicer / Orca / SuperSlicer
-  else if ((m = t.match(/^;\s*TIME:\s*(\d+)/m)))                                         out.seg = +m[1];             // Cura / Creality Print
-  else if ((m = t.match(/^;\s*PRINT\.TIME:\s*(\d+)/m)))                                  out.seg = +m[1];
-  else if ((m = t.match(/^;\s*Print Time:\s*(\d+)/mi)))                                  out.seg = +m[1];             // ideaMaker
-  else if ((m = t.match(/Build time:\s*([^\n]+)/i)))                                     out.seg = aSegundos(m[1]);   // Simplify3D
-  else if ((m = t.match(/estimated printing time[^=:\n]*[=:]\s*([^\n]+)/i)))             out.seg = aSegundos(m[1]);
-  if      ((m = t.match(/total filament weight \[g\]\s*[:=]\s*([\d.]+)/i)))  out.gramos = +m[1];
-  else if ((m = t.match(/filament used \[g\]\s*=\s*([\d.]+)/i)))            out.gramos = +m[1];
-  else if ((m = t.match(/;\s*Filament weight\s*[:=]\s*([\d.]+)/i)))         out.gramos = +m[1];
+  if      ((m = t.match(/total estimated time:\s*([^;\n]+)/i)))                      out.seg = aSegundos(m[1]);
+  else if ((m = t.match(/estimated printing time \(normal mode\)\s*=\s*([^\n]+)/i))) out.seg = aSegundos(m[1]);
+  else if ((m = t.match(/^;\s*TIME:\s*(\d+)/m)))                                     out.seg = +m[1];
+  else if ((m = t.match(/^;\s*PRINT\.TIME:\s*(\d+)/m)))                              out.seg = +m[1];
+  else if ((m = t.match(/^;\s*Print Time:\s*(\d+)/mi)))                              out.seg = +m[1];
+  else if ((m = t.match(/Build time:\s*([^\n]+)/i)))                                 out.seg = aSegundos(m[1]);
+  else if ((m = t.match(/estimated printing time[^=:\n]*[=:]\s*([^\n]+)/i)))         out.seg = aSegundos(m[1]);
+  if      ((m = t.match(/total filament weight \[g\]\s*[:=]\s*([\d.]+)/i))) out.gramos = +m[1];
+  else if ((m = t.match(/filament used \[g\]\s*=\s*([\d.]+)/i)))           out.gramos = +m[1];
+  else if ((m = t.match(/;\s*Filament weight\s*[:=]\s*([\d.]+)/i)))        out.gramos = +m[1];
   return out;
 }
 async function leerArchivo(f){
@@ -649,56 +912,168 @@ async function leerArchivo(f){
     if (!window.JSZip) return info;
     const zip = await JSZip.loadAsync(f);
     const sl = zip.file('Metadata/slice_info.config');
-    if (sl){
-      const x = await sl.async('string');
+    if (sl){ const x = await sl.async('string');
       const p = x.match(/key="prediction"\s+value="(\d+)"/); if (p) info.seg = +p[1];
-      const w = x.match(/key="weight"\s+value="([\d.]+)"/); if (w) info.gramos = +w[1];
-    }
-    if (!info.seg){
-      const g = Object.keys(zip.files).find(k => /\.gcode$/i.test(k));
-      if (g){ const txt = await zip.file(g).async('string'); Object.assign(info, analizarGcode(txt.slice(0,400000) + '\n' + txt.slice(-400000))); }
-    }
+      const w = x.match(/key="weight"\s+value="([\d.]+)"/); if (w) info.gramos = +w[1]; }
+    if (!info.seg){ const g = Object.keys(zip.files).find(k => /\.gcode$/i.test(k));
+      if (g){ const txt = await zip.file(g).async('string'); Object.assign(info, analizarGcode(txt.slice(0,400000) + '\n' + txt.slice(-400000))); } }
   } else if (/\.(gcode|gco|g)$/.test(n)){
-    const N = 400000;
-    const ini = await f.slice(0, N).text();
-    const fin = f.size > N ? await f.slice(Math.max(N, f.size - N)).text() : '';
+    const N = 400000, ini = await f.slice(0, N).text(), fin = f.size > N ? await f.slice(Math.max(N, f.size - N)).text() : '';
     Object.assign(info, analizarGcode(ini + '\n' + fin));
   }
   return info;
 }
 
+/* ===================== VISTA MANTENIMIENTO ===================== */
+function renderMant(){
+  const g = $('gridMant');
+  if (!impresoras.length){ g.innerHTML = '<div class="vacio">Primero agrega tus impresoras en ⚙️ Mis impresoras.</div>'; }
+  else {
+    const filas = [...impresoras].map(p => ({p, h: horasMaquina(p), pm: pendientesMant(p)}))
+      .sort((a,b) => (b.pm.some(x=>x.e.nivel==='toca') - a.pm.some(x=>x.e.nivel==='toca')) || (b.pm.length - a.pm.length) || a.p.nombre.localeCompare(b.p.nombre));
+    g.innerHTML = filas.map(({p, h, pm}) => {
+      const nivel = pm.some(x=>x.e.nivel==='toca') ? 'toca' : pm.length ? 'pronto' : '';
+      const tareas = (p.mant || []).map(t => {
+        const e = estadoTarea(p, t, h);
+        const cada = [t.horas ? `cada ${t.horas} h` : '', t.dias ? `cada ${t.dias} días` : ''].filter(Boolean).join(' o ');
+        return `<div class="tarea ${e.nivel}"><div class="tic">${esc(t.ic||'🔧')}</div>
+          <div><div class="tn">${esc(t.nombre)}</div><div class="tbar"><div style="width:${Math.min(100, e.ratio*100).toFixed(0)}%"></div></div>
+          <div class="tt">${e.nivel==='toca'?'🔴 ':e.nivel==='pronto'?'🟠 ':'🟢 '}${e.txt} · ${cada}${t.ultFecha ? ' · último: ' + fmtDia(t.ultFecha) : ''}</div></div>
+          <button class="btn" onclick="abrirHecho('${p.id}','${t.id}')">✔ Ya lo hice</button></div>`;
+      }).join('') || '<div class="meta" style="padding:8px 0">Preparando tareas…</div>';
+      const enMant = (p.estado === 'mantenimiento');
+      return `<div class="mcard ${nivel}">
+        <div class="mhead">${maqHTML(p)}
+          <div style="flex:1;min-width:0"><h3 style="margin:0;font-size:18px">${esc(p.nombre)}</h3>
+          <div class="horas">⏱️ <b>${h.toFixed(1)} h</b> de impresión en total</div></div>
+          <button class="linkbtn" onclick="abrirTareas('${p.id}')">⚙️ Tareas</button></div>
+        ${tareas}
+        <div class="acciones" style="margin-top:10px">${enMant
+          ? `<button class="btn verde" onclick="impActual=impresoras.find(x=>x.id==='${p.id}');almacen.actualizarImpresora('${p.id}',{estado:'disponible',notaMant:null});toast('🟢 La impresora ya está libre')">✔ Ya quedó, se puede usar</button>`
+          : `<button class="btn gris" onclick="impActual=impresoras.find(x=>x.id==='${p.id}');$('mMotivo').value='';abrir('dlgMant')">🔧 Poner en mantenimiento</button>`}</div>
+      </div>`;
+    }).join('');
+  }
+  $('tablaMant').innerHTML = mantenimientos.length ? mantenimientos.slice(0,100).map(m => `<tr>
+    <td>${fmtFecha(m.fecha)}</td><td><b>${esc(m.impresora)}</b></td><td>${esc((m.ic||'') + ' ' + (m.tarea||''))}</td>
+    <td>${m.horas != null ? (+m.horas).toFixed(1) + ' h' : '—'}</td><td>${esc(m.quien||'—')}</td><td>${esc(m.nota||'')}</td>
+    <td><button class="linkbtn" style="color:var(--rojo)" onclick="borrarMant('${m.id}')">🗑</button></td></tr>`).join('')
+    : '<tr><td colspan="7" class="vacio">Todavía no hay mantenimientos registrados.</td></tr>';
+}
+function abrirHecho(pid, tid){
+  const p = impresoras.find(x => x.id === pid), t = (p?.mant||[]).find(x => x.id === tid); if (!t) return;
+  tareaActual = {pid, tid};
+  $('hechoTit').textContent = `✔ ${t.ic||''} ${t.nombre}`;
+  $('hQuien').value = localStorage.getItem('crea3d_quien') || ''; $('hNota').value = '';
+  abrir('dlgHecho');
+}
+async function confirmarHecho(){
+  const {pid, tid} = tareaActual || {}; const p = impresoras.find(x => x.id === pid); if (!p) return;
+  const quien = $('hQuien').value.trim(); if (quien) localStorage.setItem('crea3d_quien', quien);
+  const h = horasMaquina(p), ahora = Date.now();
+  const mant = (p.mant||[]).map(t => t.id === tid ? {...t, ultHoras:h, ultFecha:ahora} : t);
+  const t = mant.find(x => x.id === tid);
+  cerrar('dlgHecho');
+  await almacen.actualizarImpresora(pid, {mant});
+  await almacen.agregarMant({impresoraId:pid, impresora:p.nombre, tarea:t.nombre, ic:t.ic||'', fecha:ahora, horas:+h.toFixed(2), quien, nota:$('hNota').value.trim()});
+  toast('✔ ¡Gracias! Mantenimiento registrado');
+}
+function borrarMant(id){ if (confirm('¿Borrar este registro de mantenimiento?')) almacen.borrarMant(id); }
+
+/* Editar tareas */
+function filaTarea(t){
+  return `<div class="tarea-edit" data-id="${esc(t.id||tareaId())}" data-uh="${t.ultHoras ?? ''}" data-uf="${t.ultFecha ?? ''}">
+    <input value="${esc(t.ic||'🔧')}" maxlength="4" style="text-align:center">
+    <input value="${esc(t.nombre||'')}" placeholder="Ej. Cambiar boquilla">
+    <input type="number" min="0" value="${t.horas ?? ''}" placeholder="—">
+    <input type="number" min="0" value="${t.dias ?? ''}" placeholder="—">
+    <button class="del" onclick="this.parentElement.remove()">🗑</button></div>`;
+}
+function abrirTareas(pid){
+  const p = impresoras.find(x => x.id === pid); if (!p) return;
+  impActual = p; $('tareasTit').textContent = '⚙️ Tareas de ' + p.nombre;
+  $('listaTareas').innerHTML = (p.mant||[]).map(filaTarea).join('');
+  abrir('dlgTareas');
+}
+function agregarFilaTarea(){ $('listaTareas').insertAdjacentHTML('beforeend', filaTarea({ic:'🔧', nombre:'', horas:null, dias:null})); }
+function restaurarTareas(){ $('listaTareas').innerHTML = tareasNuevas(impActual).map(filaTarea).join(''); }
+function guardarTareas(){
+  const p = impActual, h = horasMaquina(p), ahora = Date.now();
+  const mant = [...document.querySelectorAll('#listaTareas .tarea-edit')].map(r => {
+    const i = r.querySelectorAll('input');
+    const horas = +i[2].value || null, dias = +i[3].value || null, nombre = i[1].value.trim();
+    if (!nombre || (!horas && !dias)) return null;
+    return {id:r.dataset.id, ic:i[0].value.trim()||'🔧', nombre, horas, dias,
+            ultHoras: r.dataset.uh !== '' ? +r.dataset.uh : h, ultFecha: r.dataset.uf !== '' ? +r.dataset.uf : ahora};
+  }).filter(Boolean);
+  almacen.actualizarImpresora(p.id, {mant}); cerrar('dlgTareas'); toast('💾 Tareas guardadas');
+}
+
 /* ===================== MIS IMPRESORAS ===================== */
+let iconoElegido = null, tipoElegido = 'FDM (filamento)', fotoNueva;   // fotoNueva: undefined = sin cambio, '' = quitar, dataURL = nueva
+function mostrarFotoImp(src){
+  $('iFotoBox').innerHTML = src ? `<img src="${src}" alt="">` : '<span style="font-size:34px">📷</span><b>Toca para subir una foto</b><span>o tómala con el celular</span>';
+  $('iFotoQuitar').style.display = src ? '' : 'none';
+}
+function onFotoImp(input){
+  const f = input.files[0]; if (!f) return;
+  const r = new FileReader();
+  r.onload = e => { const img = new Image();
+    img.onload = () => {   // se reduce y se recorta cuadrada para que cargue rápido
+      const lado = 420, m = Math.min(img.width, img.height);
+      const c = document.createElement('canvas'); c.width = c.height = lado;
+      const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0,0,lado,lado);
+      x.drawImage(img, (img.width-m)/2, (img.height-m)/2, m, m, 0, 0, lado, lado);
+      let q = .82, url = c.toDataURL('image/jpeg', q);
+      while (url.length > 90000 && q > .4){ q -= .1; url = c.toDataURL('image/jpeg', q); }
+      fotoNueva = url; mostrarFotoImp(url);
+    };
+    img.onerror = () => toast('⚠️ Ese archivo no es una imagen');
+    img.src = e.target.result; };
+  r.readAsDataURL(f);
+}
+function quitarFotoImp(){ fotoNueva = ''; $('iFotoInput').value = ''; mostrarFotoImp(''); }
+function pintarIconos(){
+  $('iIcono').innerHTML = Object.entries(ICONOS).map(([k,v]) =>
+    `<button type="button" class="icono-opt ${k===iconoElegido?'on':''}" onclick="iconoElegido='${k}';pintarIconos()">${v.svg}${v.nombre}</button>`).join('');
+}
+function setTipo(v){ tipoElegido = v; document.querySelectorAll('#iTipo button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); }
+document.querySelectorAll('#iTipo button').forEach(b => b.onclick = () => { setTipo(b.dataset.v); if (b.dataset.v === 'Resina') { iconoElegido = 'resina'; pintarIconos(); } });
 function renderListaImp(){
   const l = $('listaImp');
   if (!impresoras.length){ l.innerHTML = '<div class="vacio">Sin impresoras todavía.</div>'; return; }
-  const conex = {manual:'Manual', bambu:'Automática', creality:'Automática', flashforge:'Automática', elegoo:'Automática'};
   l.innerHTML = [...impresoras].sort((a,b) => a.nombre.localeCompare(b.nombre)).map(p => `
-    <div class="item"><div><b>${esc(p.nombre)}</b><br><small class="meta">${esc([p.marca, p.modelo, p.tipo, conex[p.conexion] || 'Manual', p.ip].filter(Boolean).join(' · '))}</small></div>
-    <div class="acciones"><button class="btn" onclick="abrirImpresora('${p.id}')">✏️ Editar</button>
-    <button class="btn rojo" onclick="borrarImpresora('${p.id}')">🗑</button></div></div>`).join('');
+    <div class="item">${maqHTML(p)}
+      <div style="flex:1;min-width:180px"><b style="font-size:16px">${esc(p.nombre)}</b><br>
+      <span class="meta">${esc([p.marca, p.modelo, (p.tipo||'').startsWith('Resina')?'Resina':'Filamento', p.conexion && p.conexion!=='manual' ? 'Automática' : 'Manual'].filter(Boolean).join(' · '))} · ⏱️ ${horasMaquina(p).toFixed(1)} h</span></div>
+      <div class="acciones"><button class="btn" onclick="abrirImpresora('${p.id}')">✏️ Editar</button>
+      <button class="btn rojo" onclick="borrarImpresora('${p.id}')">🗑</button></div></div>`).join('');
 }
 function abrirImpresora(id){
   const p = impresoras.find(x => x.id === id);
   impActual = p || null;
-  $('dlgImpTit').textContent = p ? 'Editar impresora' : 'Agregar impresora';
-  $('iNombre').value = p?.nombre || ''; $('iMarca').value = p?.marca || 'Creality'; $('iModelo').value = p?.modelo || '';
-  $('iTipo').value = p?.tipo || 'FDM (filamento)'; $('iConex').value = p?.conexion || 'manual'; $('iIP').value = p?.ip || ''; $('iNotas').value = p?.notas || '';
-  mostrarIP(); $('dlgImp').showModal();
+  $('dlgImpTit').textContent = p ? '✏️ Editar impresora' : '➕ Agregar impresora';
+  $('iNombre').value = p?.nombre || ''; $('iMarca').value = p?.marca || 'Bambu Lab'; $('iModelo').value = p?.modelo || '';
+  setTipo(p?.tipo || 'FDM (filamento)'); $('iConex').value = p?.conexion || 'manual';
+  $('iHorasPrev').value = p?.horasPrevias || ''; $('iNotas').value = p?.notas || '';
+  iconoElegido = p ? iconoDe(p) : 'abierta'; pintarIconos();
+  fotoNueva = undefined; $('iFotoInput').value = ''; mostrarFotoImp(p ? FOTOS[p.id] : '');
+  abrir('dlgImp'); setTimeout(() => $('iNombre').focus(), 50);
 }
-function mostrarIP(){ const m = $('iConex').value === 'manual'; $('lblIP').style.display = m ? 'none' : ''; $('notaConex').style.display = m ? 'none' : ''; }
-$('iConex').onchange = mostrarIP;
-$('btnNuevaImp').onclick = () => abrirImpresora();
-$('dlgImp').addEventListener('close', () => {
-  if ($('dlgImp').returnValue !== 'ok') return;
-  const datos = {nombre:$('iNombre').value.trim(), marca:$('iMarca').value, modelo:$('iModelo').value.trim(), tipo:$('iTipo').value,
-                 conexion:$('iConex').value, ip:$('iIP').value.trim(), notas:$('iNotas').value.trim()};
-  if (!datos.nombre) return;
-  if (impActual) almacen.actualizarImpresora(impActual.id, datos);
-  else almacen.crearImpresora({id:idNuevo(), ...datos, estado:'disponible', trabajo:null, creada:Date.now()});
-});
+function guardarImpresora(){
+  const datos = {nombre:$('iNombre').value.trim(), marca:$('iMarca').value, modelo:$('iModelo').value.trim(), tipo:tipoElegido,
+                 conexion:$('iConex').value, notas:$('iNotas').value.trim(), icono:iconoElegido, horasPrevias:+$('iHorasPrev').value || 0};
+  if (!datos.nombre){ toast('👉 Escribe el nombre de la impresora'); $('iNombre').focus(); return; }
+  const id = impActual ? impActual.id : idNuevo();
+  if (impActual) almacen.actualizarImpresora(id, datos);
+  else almacen.crearImpresora({id, ...datos, estado:'disponible', trabajo:null, creada:Date.now()});
+  if (fotoNueva) almacen.guardarFoto(id, fotoNueva);
+  else if (fotoNueva === '') almacen.borrarFoto(id);
+  cerrar('dlgImp'); toast('💾 Impresora guardada');
+}
 function borrarImpresora(id){
   const p = impresoras.find(x => x.id === id);
-  if (p && confirm(`¿Eliminar "${p.nombre}"? Su historial se conserva.`)) almacen.borrarImpresora(id);
+  if (p && confirm(`¿Eliminar "${p.nombre}"? Su historial se conserva.`)){ almacen.borrarImpresora(id); almacen.borrarFoto(id); }
 }
 
 /* ===================== HISTORIAL ===================== */
@@ -717,31 +1092,26 @@ function renderHistorial(){
   impresoras.forEach(p => nombres.set(p.id, p.nombre));
   sel.innerHTML = '<option value="">Todas</option>' + [...nombres].map(([id,n]) => `<option value="${id}">${esc(n)}</option>`).join('');
   sel.value = actual;
-
-  const lista = filtrarHist();
-  const ok = lista.filter(h => h.resultado === 'exitosa');
+  const lista = filtrarHist(), ok = lista.filter(h => h.resultado === 'exitosa');
   const horas = lista.reduce((s,h) => s + (h.realSeg||0), 0) / 3600;
   const gramos = ok.reduce((s,h) => s + (+h.gramos||0), 0);
   $('stats').innerHTML = `
-    <div class="stat"><b>${lista.length}</b><span>Impresiones</span></div>
-    <div class="stat"><b>${lista.length ? Math.round(ok.length/lista.length*100) : 0}%</b><span>Salieron bien</span></div>
-    <div class="stat"><b>${horas.toFixed(1)} h</b><span>Horas de máquina</span></div>
-    <div class="stat"><b>${gramos >= 1000 ? (gramos/1000).toFixed(2) + ' kg' : Math.round(gramos) + ' g'}</b><span>Material (piezas buenas)</span></div>`;
-
+    <div class="stat"><b>🖨️ ${lista.length}</b><span>Impresiones</span></div>
+    <div class="stat"><b style="color:var(--verde)">✅ ${lista.length ? Math.round(ok.length/lista.length*100) : 0}%</b><span>Salieron bien</span></div>
+    <div class="stat"><b>⏱️ ${horas.toFixed(1)} h</b><span>Horas de máquina</span></div>
+    <div class="stat"><b>🧵 ${gramos >= 1000 ? (gramos/1000).toFixed(2) + ' kg' : Math.round(gramos) + ' g'}</b><span>Material (piezas buenas)</span></div>`;
   const porMaq = {};
   lista.forEach(h => { porMaq[h.impresora] = (porMaq[h.impresora]||0) + (h.realSeg||0)/3600; });
   const max = Math.max(1, ...Object.values(porMaq));
-  $('horasPorMaquina').innerHTML = Object.keys(porMaq).length
-    ? '<b style="font-size:14px">Horas de uso por máquina</b>' + Object.entries(porMaq).sort((a,b) => b[1]-a[1]).map(([n,h]) =>
-      `<div class="horas-fila"><span class="n">${esc(n)}</span><span class="b"><div style="width:${h/max*100}%"></div></span><span>${h.toFixed(1)} h</span></div>`).join('')
-    : '';
-
+  $('horasPorMaquina').innerHTML = '<h2 style="font-size:17px">⏱️ Horas de uso por máquina</h2>' + (Object.keys(porMaq).length
+    ? Object.entries(porMaq).sort((a,b) => b[1]-a[1]).map(([n,h]) => `<div class="horas-fila"><span class="n">${esc(n)}</span><span class="b"><div style="width:${h/max*100}%"></div></span><span>${h.toFixed(1)} h</span></div>`).join('')
+    : '<div class="meta">Sin datos en este periodo.</div>');
   $('tablaHist').innerHTML = lista.length ? lista.map(h => `<tr>
-    <td>${fmtFecha(h.fin)}</td><td>${esc(h.impresora)}</td><td>${esc(h.archivo)}</td><td>${esc(h.pedido)}</td>
-    <td>${esc([h.material, h.color].filter(Boolean).join(' '))}${h.gramos ? ' · ' + h.gramos + ' g' : ''}</td>
+    <td>${fmtFecha(h.fin)}</td><td><b>${esc(h.impresora)}</b></td><td>${esc(h.archivo)}</td><td>${esc(h.pedido)}</td>
+    <td>${esc([h.material, /^#/.test(h.color||'')?'':h.color].filter(Boolean).join(' '))}${h.gramos ? ' · ' + h.gramos + ' g' : ''}</td>
     <td>${fmtDur((h.realSeg||0)*1000)}</td>
-    <td><span class="badge b-${h.resultado}">${h.resultado === 'exitosa' ? 'Bien' : 'Falló'}</span>${h.motivo ? `<br><small class="meta">${esc(h.motivo)}</small>` : ''}</td>
-    <td><button class="btn rojo" style="padding:4px 8px" onclick="borrarHist('${h.id}')">✕</button></td></tr>`).join('')
+    <td><span class="pill ${h.resultado === 'exitosa' ? 'ok' : 'mal'}">${h.resultado === 'exitosa' ? '✅ Bien' : '✖ Falló'}</span>${h.motivo ? `<br><small class="meta">${esc(h.motivo)}</small>` : ''}</td>
+    <td><button class="linkbtn" style="color:var(--rojo)" onclick="borrarHist('${h.id}')">🗑</button></td></tr>`).join('')
     : '<tr><td colspan="8" class="vacio">Sin registros con estos filtros.</td></tr>';
 }
 function borrarHist(id){ if (confirm('¿Borrar este registro del historial?')) almacen.borrarHistorial(id); }
@@ -756,26 +1126,41 @@ $('btnCSV').onclick = () => {
   a.download = 'historial_impresiones.csv'; a.click();
 };
 
-/* ===================== PESTAÑAS E INICIO ===================== */
-document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
-  document.querySelectorAll('nav button').forEach(x => x.classList.toggle('activo', x === b));
-  document.querySelectorAll('section').forEach(s => s.classList.toggle('activo', s.id === b.dataset.tab));
-});
-function setSync(txt, error){ const c = $('chipSync'); c.textContent = txt; c.style.background = error ? 'rgba(211,58,58,.8)' : ''; }
+/* ===================== NAVEGACIÓN E INICIO ===================== */
+function mostrarVista(v){
+  vista = v;
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('active', b.dataset.view === v));
+  document.querySelectorAll('.view').forEach(s => s.classList.toggle('active', s.id === v));
+  renderTodo(); window.scrollTo({top:0});
+}
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => mostrarVista(b.dataset.view));
+function renderTodo(){
+  renderTablero();
+  if (vista === 'mant') renderMant();
+  if (vista === 'historial') renderHistorial();
+  if (vista === 'maquinas') renderListaImp();
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelectorAll('.modal-bg.open').forEach(m => m.classList.remove('open')); });
 
 almacen = crearAlmacen();
-setSync(almacen.nube ? '☁ Sincronizado en la nube' : '💻 Solo en este equipo');
+setSync(almacen.nube ? '☁️ Sincronizado' : '💻 Solo en este equipo', !almacen.nube);
 const hoy = new Date(); $('fMes').value = `${hoy.getFullYear()}-${String(hoy.getMonth()+1).padStart(2,'0')}`;
 actualizarBotonAvisos();
+if (!localStorage.getItem('crea3d_ayuda_vista')) { $('ayuda').open = true; localStorage.setItem('crea3d_ayuda_vista', '1'); }
 
+let histListo = false;
 almacen.escucharImpresoras(lista => {
   impresoras = lista;
   if (primeraCarga){ impresoras.forEach(p => { const c = calcular(p); if (c.estado === 'lista' || c.estado === 'error') avisarTermino(p, c); }); }
-  renderTablero(); renderListaImp(); renderHistorial();
+  if (histListo) asegurarTareas();
+  renderTodo();
   primeraCarga = false;
 });
-almacen.escucharHistorial(lista => { historial = lista; renderHistorial(); });
+almacen.escucharHistorial(lista => { historial = lista; if (!histListo){ histListo = true; asegurarTareas(); } renderTodo(); });
+almacen.escucharMant(lista => { mantenimientos = lista; if (vista === 'mant') renderMant(); });
+almacen.escucharFotos(f => { FOTOS = f; renderTodo(); });
 setInterval(tic, 1000);
+setInterval(() => { if (vista === 'mant') renderMant(); }, 60000);
 </script>
 </body>
 </html>
