@@ -945,5 +945,12 @@ document.addEventListener('DOMContentLoaded',init);
 
 <a href="index.html" class="btn-volver-menu">🏠 Menú principal</a>
 
+
+<!-- Relación automática con la sección de Clientes -->
+<script src="clientes-sync.js"></script>
+<script>
+C3C.iniciar({aviso:function(r){C3C.avisoFlotante('👥 '+(r.nuevos?'Cliente nuevo guardado':'Datos del cliente actualizados')+' en Clientes');}});
+C3C.autocompletar({nombre:'cli-nombre',tel:'cli-tel',correo:'cli-email',dir:'cli-dir',cp:'cli-cp',rfc:'cli-rfc'});
+</script>
 </body>
 </html>

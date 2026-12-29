@@ -3147,5 +3147,13 @@ renderTodo();
 })();
 
 </script>
+
+<!-- Relación automática con la sección de Clientes -->
+<script src="clientes-sync.js"></script>
+<script>
+C3C.iniciar({aviso:function(r){C3C.avisoFlotante('👥 '+(r.nuevos?'Cliente nuevo guardado':'Datos del cliente actualizados')+' en Clientes');}});
+C3C.autocompletar({nombre:'serv-cliente',tel:'serv-telefono'});
+C3C.autocompletar({nombre:'mant-cliente',tel:'mant-telefono',correo:'mant-correo',dir:'mant-direccion',marca:'mant-marca',modelo:'mant-modelo'});
+</script>
 </body>
 </html>
